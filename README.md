@@ -45,6 +45,16 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
       <p align="center"><sub><b>WCA Timer &amp; Trình tạo Combo 1-Setup</b> — Tự sinh 1 chuỗi Setup duy nhất từ cục đã giải cho combo nối nhịp <code>F2L → OLL → PLL</code>, <code>ZBLS → ZBLL</code>, kèm giáo án luyện tập.</sub></p>
     </td>
   </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/preview-pro-algs.png" alt="Công thức Tủ & Fingertricks của Yiheng Wang, Xuanyi Geng, Tymon, Max Park, Ruihang Xu" width="100%">
+      <p align="center"><sub><b>Sao &amp; Fingertricks Pro</b> — 19 công thức meta hiện đại (RUD V/G-Perm, RUS S-Slice U-Perm, Wide <code>f R f'</code>, ZBLL WR) kèm hướng dẫn từng ngón tay &amp; 3D Lab.</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI 5 cấp độ từ Dễ đến Độ Khó Châu Á (Bo3, Bo5, WCA Ao5)" width="100%">
+      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Đua thời gian thực trên cùng 1 scramble WCA với 6 AI (từ Tân Binh ~32s đến Trùm Cuối Độ Khó Châu Á ~4s), luật Inspection 15s &amp; phạt <code>+2s / DNF</code>!</sub></p>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -81,7 +91,32 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 - **Trình tạo Combo 1-Setup thực chiến**: Tự động ghép và rút gọn **1 chuỗi Setup duy nhất từ cục đã giải** cho các giáo án `F2L → OLL → PLL`, `ZBLS → ZBLL`, `OLL → PLL`, có nút copy trọn bộ giáo án (5–20 bài) và mô phỏng chạy 3D toàn bộ combo.
 - **10 bài tập Lặp tự hồi (Fingertrick Loops)**: Sexy ×6, Left Sexy ×6, Sledgehammer ×6, Back-Slot F2L Flow, Sune + Anti-Sune, T-Perm ×2, Jb-Perm ×2, M-Slice Ua ×3, H-Perm ×2, ZBLL 2-Gen ×3.
 
-### 5. 📓 Nhật ký Giải thực tế & Tiến độ
+### 5. ⭐ Sao & Fingertricks Pro (Yiheng Wang · Xuanyi Geng · Tymon · Max Park · Ruihang Xu)
+- **19 Công thức "Tủ" Meta Hiện Đại (xác thực 100%)**: RUD V-Perm (`0 rotation`), trọn bộ 4 RUD G-Perm (`Ga/Gb/Gc/Gd` làm kép `U' D` đồng thời), RUS S-Slice U-Perm (`R2 U' S' U2 S U' R2` chỉ 7 STM), RU Ua/Ub-Perm của Yiheng Wang (chốt WR 3.08s), Wide `f R f'` / `U' f R' f'` nhét Back-Slot 0-rotation, Wide `r U R' U' M` F2L, và các ZBLL chốt kỷ lục thế giới của Xuanyi Geng — kèm Setup chuẩn, hướng dẫn chi tiết từng ngón tay và nút luyện thẳng trên WCA Timer.
+- **Tái hiện 3D 5 Lời giải Kỷ lục Thực Chiến (xác thực toán học 100%)**:
+  - **Xuanyi Geng — 2.51s WR Single (2026)** · 32 STM · XX-Cross + Back-Slot + ZBLS + 1-Look ZBLL
+  - **Xuanyi Geng — 3.05s WR Single (2025)** · 33 STM · 0-Rot Back-Slots First + 9-Move ZBLL
+  - **Yiheng Wang — 3.08s WR Single (2025)** · 42 HTM · 0-Rot F2L + Multislot Cancel + OLL Skip + RU Ub-Perm
+  - **Max Park — 3.13s WR Single (2023)** · 31 HTM · Pseudo XX-Cross + Wide `d` + Fat Anti-Sune OLLCP Skip
+  - **Tymon Kolasiński — 3.85s (2025)** · 49 HTM · Pseudo XX-Cross (`E'/u`) + Sledge ZBLS + 1-Look ZBLL
+  - Có nút **"So sánh với AI Solver"** để đối chiếu ngay lời giải của RubikS trên đúng scramble thi đấu WCA đó!
+- **8 Kỹ thuật Fingertrick Pro**: Push `U/U'`, Pinch & Home-Grip `F/F'`, Double-Flick `U2/D2`, Simultaneous `U' D` / `D' U`, Wide `f/f'`, S-Slice Index Flick, M-Slice Ring Flick, và Rolling TPS — kèm bài tập lặp tự hồi mô phỏng 3D.
+
+### 6. ⚔️ Đấu Giải Rubik vs AI — Chuẩn WCA (Bo3 · Bo5 · WCA Ao5)
+Đua trực tiếp theo đúng thể thức giải đấu (**Bo3 chạm 2**, **Bo5 chạm 3**, **WCA Ao5 5 lượt cắt Best/Worst**, hoặc **1 Ván**) với luật **Inspection 15s (cảnh báo 8s / 12s, quá 15s phạt +2s, quá 17s DNF)** và nút chấm phạt **`+2s / DNF`** chuẩn WCA. Mỗi AI **thực sự giải cục Rubik 3D thời gian thực trên cùng 1 scramble** bằng bộ công thức và tốc độ TPS riêng:
+
+| Cấp độ | Đối thủ AI | Bộ công thức & Tư duy nạp sẵn | Thời gian TB |
+| :--- | :--- | :--- | :---: |
+| **🌱 Dễ** | Tân Binh CFOP | Cross Trắng + F2L cơ bản + 2-Look OLL/PLL (~72 HTM · 2.2 TPS) | **~32.7s** |
+| **⚡ Trung Bình** | Cuber Phong Trào | Cross Trắng + 41 F2L + Full OLL/PLL nhịp vừa (~58 HTM · 3.5 TPS) | **~16.4s** |
+| **🔥 Khó** | Cao Thủ Giải Đấu | Dual CN (Trắng/Vàng) + Back-Slot 0-Rot + Full OLL/PLL (~56 HTM · 5.5 TPS) | **~10.2s** |
+| **💀 Rất Khó** | Đại Kiện Tướng Efficiency | Full CN 6 màu + X-Cross + Keyhole + Winter Variation + Edge Control (~53 HTM · 8.2 TPS) | **~6.5s** |
+| **👑 Độ Khó Châu Á** | **BOSS Zero-Regrip (CFOP God)** | Full CN + X-Cross + CFOP Zero-Regrip siêu tốc (~51.6 HTM · **12–14 TPS**) | **~4.2s** |
+| **👑 Độ Khó Châu Á** | **BOSS ZB Prodigy (1-Look LL)** | Full CN + X-Cross + Keyhole + **302 ZBLS + 493 1-Look ZBLL** (~46.8 HTM · **11.5–13.5 TPS**) | **~4.0s** |
+
+- Ngay sau mỗi lượt, lời giải đầy đủ từng bước + trick của AI được mở khóa để bạn bấm **"Nghiệm lời giải 3D của AI"** và học trực tiếp từ chính ván vừa đấu!
+
+### 7. 📓 Nhật ký Giải thực tế & Tiến độ
 - Lưu cục bộ (`localStorage`) lịch sử các lần giải, tự động thống kê **Top case xuất hiện nhiều nhất trong thực chiến**, hiển thị thanh tiến độ thành thạo của cả 8 tập công thức, và cho phép mở lại 3D hoặc tạo bài tập ngay từ bất kỳ lần giải cũ nào.
 
 ---
@@ -150,6 +185,7 @@ RubikS/
 │   │   └── triggers.ts         # Phân tích trigger & gợi ý fingertrick
 │   ├── data/
 │   │   ├── algDb.ts            # Index tra cứu O(1) & 10 bài tập Fingertrick Loop
+│   │   ├── proStars.ts         # 19 công thức Pro, 5 WR Reconstructions & 8 Fingertricks
 │   │   └── *.json              # f2l, oll, pll, coll, wv, vhls, zbls, zbll (đã xác thực)
 │   ├── scanner/
 │   │   └── colorClassifier.ts  # Chuyển đổi CIE L*a*b* & tối ưu gán 54 ô từ 6 tâm
@@ -157,12 +193,15 @@ RubikS/
 │   │   ├── crossSolver.ts      # IDA* Optimal Cross & X-Cross Solver
 │   │   ├── f2lSolver.ts        # F2L Tricks (Keyhole, Back-Slot, WV, Edge Control, ZBLS)
 │   │   ├── llSolver.ts         # 2-Look / Full OLL+PLL / COLL+EPLL / 1-Look ZBLL
-│   │   └── cfopSolver.ts       # Bộ điều phối giải, so sánh CN & tổng hợp điểm tối ưu
+│   │   ├── cfopSolver.ts       # Bộ điều phối giải, so sánh CN & tổng hợp điểm tối ưu
+│   │   └── aiOpponents.ts      # 6 hồ sơ AI (Dễ → Trùm Cuối Châu Á) & bộ lập lịch TPS thực
 │   ├── components/
 │   │   ├── CameraScanner.tsx   # Giao diện quét cam 6 mặt, nhập scramble, tô màu thủ công
 │   │   ├── SolveAnalyzer.tsx   # Trình phát 3D & thẻ phân tích từng bước
 │   │   ├── AlgLibrary.tsx      # Thư viện 992 case & trình kiểm tra Setup/3D
 │   │   ├── TrainerStudio.tsx   # WCA Timer, Combo 1-Setup Generator & Loop Drills
+│   │   ├── ProStarsStudio.tsx  # Studio công thức Sao, WR 3D Replay & 8 Fingertricks
+│   │   ├── AIBattleArena.tsx   # Đấu Trường AI thời gian thực 3D (Bo1/Bo3/Bo5 + Inspection)
 │   │   ├── SolveNotebook.tsx   # Nhật ký lịch sử giải & thống kê tiến độ
 │   │   ├── Cube3D.tsx          # Renderer 3D Three.js xoay mượt từng lớp
 │   │   ├── CaseDiagrams.tsx    # Sơ đồ SVG OLL, PLL (có mũi tên), ZBLL, F2L & 2D Net

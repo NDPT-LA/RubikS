@@ -22,12 +22,19 @@ export interface CasePracticeStats {
   bestMs: number;
 }
 
+export interface BattleOpponentRecord {
+  wins: number;
+  losses: number;
+  bestWinMs?: number;
+}
+
 export interface ProgressState {
   mastery: Record<string, MasteryLevel>;
   bookmarks: string[];
   notes: Record<string, string>;
   caseStats: Record<string, CasePracticeStats>;
   solves: SavedSolveRecord[];
+  battleStats: Record<string, BattleOpponentRecord>;
 }
 
 const STORAGE_KEY = 'rubiks_cfop_studio_progress_v1';
@@ -38,6 +45,7 @@ const DEFAULT_STATE: ProgressState = {
   notes: {},
   caseStats: {},
   solves: [],
+  battleStats: {},
 };
 
 export function loadProgress(): ProgressState {
@@ -51,6 +59,7 @@ export function loadProgress(): ProgressState {
       notes: parsed.notes ?? {},
       caseStats: parsed.caseStats ?? {},
       solves: parsed.solves ?? [],
+      battleStats: parsed.battleStats ?? {},
     };
   } catch {
     return { ...DEFAULT_STATE };

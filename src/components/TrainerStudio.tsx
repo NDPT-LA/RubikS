@@ -29,6 +29,7 @@ import {
   getAllUnifiedAlgs,
 } from '../data/algDb';
 import type { UnifiedAlgItem } from '../data/algDb';
+import { PRO_SIGNATURE_ALGS } from '../data/proStars';
 import {
   computeTrimmedAvg,
   formatDurationMs,
@@ -178,7 +179,20 @@ export const TrainerStudio: React.FC<TrainerStudioProps> = ({
   onSetMastery,
   onInspectCase,
 }) => {
-  const allAlgs = useMemo(() => getAllUnifiedAlgs(), []);
+  const allAlgs = useMemo<UnifiedAlgItem[]>(() => {
+    const proItems: UnifiedAlgItem[] = PRO_SIGNATURE_ALGS.map((p) => ({
+      id: p.id,
+      category: p.category,
+      name: p.title,
+      group: p.speedTag,
+      alg: p.alg,
+      alts: [],
+      setup: p.setup,
+      htm: p.htm,
+      note: p.whyBetter,
+    }));
+    return [...getAllUnifiedAlgs(), ...proItems];
+  }, []);
   const algById = useMemo(() => new Map(allAlgs.map((a) => [a.id, a])), [allAlgs]);
 
   const [subTab, setSubTab] = useState<TrainerSubTab>('timer');
@@ -186,6 +200,10 @@ export const TrainerStudio: React.FC<TrainerStudioProps> = ({
   // Built-in preset pools
   const presetPools = useMemo(() => {
     const map: Record<string, { label: string; ids: string[] }> = {
+      pro_stars: {
+        label: `⭐ Công thức Pro (Yiheng / Xuanyi / Tymon · ${PRO_SIGNATURE_ALGS.length})`,
+        ids: PRO_SIGNATURE_ALGS.map((p) => p.id),
+      },
       f2l_all: { label: 'F2L Đầy đủ (41)', ids: F2L_CASES.map((c) => c.id) },
       f2l_basic: { label: 'F2L Cơ bản 1–16', ids: F2L_CASES.slice(0, 16).map((c) => c.id) },
       oll_2look: { label: '2-Look OLL (10)', ids: OLL_CASES.filter((c) => c.isTwoLook).map((c) => c.id) },

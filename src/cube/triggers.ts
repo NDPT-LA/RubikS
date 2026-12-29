@@ -218,15 +218,51 @@ const TRIGGER_PATTERNS: TriggerPattern[] = [
   },
   {
     seq: ['f', 'R', "f'"],
-    label: 'f R f\'',
-    tip: 'Trick xoay f không cần y rotation — cực xịn!',
+    label: 'f R f\' (Tymon)',
+    tip: 'Trick wide f nhét slot sau phải (BR) 0 rotation — đặc sản Tymon & Yiheng!',
     kind: 'wide',
   },
   {
     seq: ['f', "R'", "f'"],
-    label: 'f R\' f\'',
+    label: 'f R\' f\' (Tymon)',
     tip: 'Nhét cạnh vào BR không cần xoay cube!',
     kind: 'wide',
+  },
+  {
+    seq: ["S'", 'U2', 'S'],
+    label: 'S-Slice RUS',
+    tip: 'Búng S\' bằng trỏ trái → U2 double-flick → đẩy S bằng trỏ phải (RUS U-Perm)',
+    kind: 'slice',
+  },
+  {
+    seq: ['r', 'U', "R'", "U'", 'M'],
+    label: 'Wide-r + M',
+    tip: 'Nhét F2L 2 không xoay cube đồng thời lật cạnh vàng (ZBLS trick)',
+    kind: 'wide',
+  },
+  {
+    seq: ['D', "U'"],
+    label: 'D+U\' Kép',
+    tip: 'Thực hiện ĐỒNG THỜI áp út trái đẩy D + trỏ trái kéo U\' (RUD G-Perm)',
+    kind: 'sledge',
+  },
+  {
+    seq: ["U'", 'D'],
+    label: 'U\'+D Kép',
+    tip: 'Thực hiện ĐỒNG THỜI trỏ trái kéo U\' + áp út trái đẩy D (RUD G-Perm)',
+    kind: 'sledge',
+  },
+  {
+    seq: ['U', "D'"],
+    label: 'U+D\' Kép',
+    tip: 'Thực hiện ĐỒNG THỜI trỏ phải kéo U + áp út trái kéo D\' (RUD V/G-Perm)',
+    kind: 'sledge',
+  },
+  {
+    seq: ["D'", 'U'],
+    label: 'D\'+U Kép',
+    tip: 'Thực hiện ĐỒNG THỜI áp út trái kéo D\' + trỏ phải kéo U (RUD G-Perm)',
+    kind: 'sledge',
   },
 ];
 

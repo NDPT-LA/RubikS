@@ -6,6 +6,8 @@ import {
   Cpu,
   Dumbbell,
   NotebookPen,
+  Star,
+  Swords,
 } from 'lucide-react';
 import { CubeState, generateScramble } from './cube/cubeState';
 import { ALG_COUNTS } from './data/algDb';
@@ -17,15 +19,21 @@ import { SolveAnalyzer } from './components/SolveAnalyzer';
 import { AlgLibrary } from './components/AlgLibrary';
 import { TrainerStudio } from './components/TrainerStudio';
 import { SolveNotebook } from './components/SolveNotebook';
+import { ProStarsStudio } from './components/ProStarsStudio';
+import { AIBattleArena } from './components/AIBattleArena';
+import { PRO_SIGNATURE_ALGS } from './data/proStars';
+import type { AIDifficultyId } from './solver/aiOpponents';
 
-type AppTab = 'scan' | 'solve' | 'library' | 'trainer' | 'notebook';
+type AppTab = 'scan' | 'solve' | 'library' | 'trainer' | 'pro' | 'battle' | 'notebook';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
-  { id: 'scan', label: 'Quét Cam / Nhập', shortLabel: 'Quét Cam', icon: <Camera className="w-4 h-4" /> },
-  { id: 'solve', label: 'Giải CFOP & Tricks', shortLabel: 'Giải CFOP', icon: <Cpu className="w-4 h-4" /> },
-  { id: 'library', label: `Thư viện (${ALG_COUNTS.TOTAL})`, shortLabel: 'Thư viện', icon: <BookOpen className="w-4 h-4" /> },
-  { id: 'trainer', label: 'Luyện tập & Setup', shortLabel: 'Luyện tập', icon: <Dumbbell className="w-4 h-4" /> },
-  { id: 'notebook', label: 'Nhật ký giải', shortLabel: 'Nhật ký', icon: <NotebookPen className="w-4 h-4" /> },
+  { id: 'scan', label: 'Quét Cam', shortLabel: 'Cam', icon: <Camera className="w-3.5 h-3.5" /> },
+  { id: 'solve', label: 'Giải CFOP', shortLabel: 'CFOP', icon: <Cpu className="w-3.5 h-3.5" /> },
+  { id: 'library', label: `Thư viện (${ALG_COUNTS.TOTAL})`, shortLabel: 'Thư viện', icon: <BookOpen className="w-3.5 h-3.5" /> },
+  { id: 'trainer', label: 'Luyện tập', shortLabel: 'Luyện', icon: <Dumbbell className="w-3.5 h-3.5" /> },
+  { id: 'pro', label: 'Sao & Tricks', shortLabel: 'Sao', icon: <Star className="w-3.5 h-3.5" /> },
+  { id: 'battle', label: 'Đấu AI', shortLabel: 'Đấu AI', icon: <Swords className="w-3.5 h-3.5" /> },
+  { id: 'notebook', label: 'Nhật ký', shortLabel: 'Nhật ký', icon: <NotebookPen className="w-3.5 h-3.5" /> },
 ];
 
 export default function App() {
@@ -127,6 +135,10 @@ export default function App() {
   };
 
   const handleInspectCase = (caseId: string) => {
+    if (caseId.startsWith('pro-')) {
+      setTab('pro');
+      return;
+    }
     setInspectCaseId(caseId);
     setTab('library');
   };
@@ -134,6 +146,28 @@ export default function App() {
   const handlePracticeCases = (caseIds: string[], title: string) => {
     setCustomTrainPool({ title, caseIds });
     setTab('trainer');
+  };
+
+  const handleRecordBattle = (opponentId: AIDifficultyId, userWon: boolean, userTimeMs: number) => {
+    setProgress((prev) => {
+      const cur = prev.battleStats[opponentId] ?? { wins: 0, losses: 0 };
+      const bestWinMs = userWon
+        ? cur.bestWinMs
+          ? Math.min(cur.bestWinMs, userTimeMs)
+          : userTimeMs
+        : cur.bestWinMs;
+      return {
+        ...prev,
+        battleStats: {
+          ...prev.battleStats,
+          [opponentId]: {
+            wins: cur.wins + (userWon ? 1 : 0),
+            losses: cur.losses + (userWon ? 0 : 1),
+            bestWinMs,
+          },
+        },
+      };
+    });
   };
 
   const handleOpenSavedSolve = (rec: SavedSolveRecord) => {
@@ -166,23 +200,28 @@ export default function App() {
           </button>
 
           {/* Navigation Tabs */}
-          <nav className="flex items-center gap-1 overflow-x-auto">
+          <nav className="flex items-center gap-1 overflow-x-auto max-w-full py-1">
             {NAV_ITEMS.map((item) => {
               const active = tab === item.id;
+              const isBattle = item.id === 'battle';
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+                      ? isBattle
+                        ? 'bg-rose-500/20 text-rose-200 border border-rose-500/50'
+                        : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+                      : isBattle
+                      ? 'text-rose-300/90 hover:text-rose-200 hover:bg-rose-500/10 border border-rose-500/20'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border border-transparent'
                   }`}
                 >
                   {item.icon}
-                  <span className="hidden md:inline">{item.label}</span>
-                  <span className="md:hidden">{item.shortLabel}</span>
+                  <span className="hidden lg:inline">{item.label}</span>
+                  <span className="lg:hidden">{item.shortLabel}</span>
                 </button>
               );
             })}
@@ -230,6 +269,27 @@ export default function App() {
             onRecordCaseTime={handleRecordCaseTime}
             onSetMastery={handleSetMastery}
             onInspectCase={handleInspectCase}
+          />
+        )}
+
+        {tab === 'pro' && (
+          <ProStarsStudio
+            onCompareWRWithSolver={(wrCube, label) => handleCubeReady(wrCube, label)}
+            onPracticeProAlg={(algId, title) => handlePracticeCases([algId], `⭐ ${title}`)}
+            onPracticeAllProAlgs={() =>
+              handlePracticeCases(
+                PRO_SIGNATURE_ALGS.map((p) => p.id),
+                '⭐ Toàn bộ công thức Pro (Yiheng / Xuanyi / Tymon)'
+              )
+            }
+          />
+        )}
+
+        {tab === 'battle' && (
+          <AIBattleArena
+            battleStats={progress.battleStats}
+            onRecordBattle={handleRecordBattle}
+            onInspectSolveInAnalyzer={(wrCube, label) => handleCubeReady(wrCube, label)}
           />
         )}
 
