@@ -52,8 +52,41 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
       <p align="center"><sub><b>Sao &amp; Fingertricks Pro</b> — 19 công thức meta hiện đại (RUD V/G-Perm, RUS S-Slice U-Perm, Wide <code>f R f'</code>, ZBLL WR) kèm hướng dẫn từng ngón tay &amp; 3D Lab.</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI 5 cấp độ từ Dễ đến Độ Khó Châu Á (Bo3, Bo5, WCA Ao5)" width="100%">
-      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Đua thời gian thực trên cùng 1 scramble WCA với 6 AI (từ Tân Binh ~32s đến Trùm Cuối Độ Khó Châu Á ~4s), luật Inspection 15s &amp; phạt <code>+2s / DNF</code>!</sub></p>
+      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI Bo5 Chung kết với BOSS Zero-Regrip" width="100%">
+      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Bảng đấu 5 lượt chuẩn giải, 6 đối thủ AI từ Tân Binh (~32s) đến Trùm Cuối Độ Khó Châu Á (~4.0s).</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 👑 Đấu Trường AI · Độ Khó Châu Á (WCA Bo3 · Bo5 · Ao5)
+
+<div align="center">
+  <img src="docs/images/banner-asian-boss.png" alt="RubikS — Độ Khó Châu Á: Asian Boss Arena (BOSS Zero-Regrip vs BOSS ZB Prodigy)" width="100%">
+</div>
+
+<br/>
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/preview-battle-ao5.png" alt="Chế độ WCA Ao5 5 lượt và Inspection 15s chuẩn luật WCA" width="100%">
+      <p align="center"><sub><b>🏆 Thể thức WCA Ao5 + Inspection 15s</b> — Bảng đấu 5 lượt cắt Best/Worst tự động cùng đồng hồ Inspection chuẩn WCA (cảnh báo 8s/12s, quá 15s phạt +2s).</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/preview-battle-race.png" alt="Đua 3D thời gian thực với BOSS ZB Prodigy" width="100%">
+      <p align="center"><sub><b>⚡ Đua 3D Thời Gian Thực</b> — Bạn giải Rubik thật trên tay trong lúc AI xoay khối Rubik 3D trực tiếp theo từng giai đoạn (Cross → F2L → ZBLS → ZBLL) ở đúng tốc độ TPS thực.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/preview-battle-result.png" alt="Hậu trận chấm phạt +2s/DNF và mở khóa lời giải 40 HTM X-Cross → Keyhole → ZBLS → ZBLL của AI" width="100%">
+      <p align="center"><sub><b>🧠 Hậu trận &amp; Mở khóa Lời giải AI (40 HTM · 3.62s)</b> — Chấm luật <code>OK / +2s / DNF</code>, xem toàn bộ trick thật AI vừa dùng (<code>X-Cross → Keyhole → ZBLS → 1-Look ZBLL</code>) và bấm nghiệm lại 3D!</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/preview-battle.png" alt="Đấu Bo5 Chung kết với BOSS Zero-Regrip CFOP God" width="100%">
+      <p align="center"><sub><b>🐉 Chung kết Bo5 · BOSS Zero-Regrip</b> — Thanh tỉ số đối kháng 5 lượt chạm 3 thắng, theo dõi thành tích Thắng–Thua từng cấp độ &amp; bảng trao cúp vô địch.</sub></p>
     </td>
   </tr>
 </table>
@@ -174,7 +207,7 @@ Toàn bộ cơ sở dữ liệu trong [`src/data/`](src/data/) được biên d�
 
 ```text
 RubikS/
-├── docs/images/                # Hero banner 3D & 6 ảnh preview giao diện thực tế
+├── docs/images/                # Hero banner 3D, Banner Độ Khó Châu Á & 9 ảnh preview thực tế
 ├── scripts/
 │   └── build_alg_db.ts         # Script biên dịch & xác thực toán học 992 công thức
 ├── src/
