@@ -1,0 +1,358 @@
+[
+  {
+    "id": "VHLS-1-1",
+    "name": "VHLS F2L-1 #1",
+    "group": "F2L 1",
+    "alg": "U R U' R'",
+    "alts": [],
+    "setup": "R U R' U'",
+    "htm": 4,
+    "sig": "C0.2_E0.0_EOP0000",
+    "canon": "C0.2_E0.0_EOP0000"
+  },
+  {
+    "id": "VHLS-1-2",
+    "name": "VHLS F2L-1 #2",
+    "group": "F2L 1",
+    "alg": "U R U R' U2 M' U R U' r'",
+    "alts": [],
+    "setup": "r U R' U' M U2 R U' R' U'",
+    "htm": 11,
+    "sig": "C0.2_E0.0_EOP1100",
+    "canon": "C0.2_E0.0_EOP1100"
+  },
+  {
+    "id": "VHLS-1-3",
+    "name": "VHLS F2L-1 #3",
+    "group": "F2L 1",
+    "alg": "M' U R U' r'",
+    "alts": [
+      "R' F R F'"
+    ],
+    "setup": "r U R' U' M",
+    "htm": 6,
+    "sig": "C0.2_E0.0_EOP1001",
+    "canon": "C0.2_E0.0_EOP1001"
+  },
+  {
+    "id": "VHLS-1-4",
+    "name": "VHLS F2L-1 #4",
+    "group": "F2L 1",
+    "alg": "M U R U' R' U' M'",
+    "alts": [],
+    "setup": "M U R U R' U' M'",
+    "htm": 9,
+    "sig": "C0.2_E0.0_EOP0110",
+    "canon": "C0.2_E0.0_EOP0110"
+  },
+  {
+    "id": "VHLS-1-5",
+    "name": "VHLS F2L-1 #5",
+    "group": "F2L 1",
+    "alg": "U2 F2 r U r' F",
+    "alts": [],
+    "setup": "F' r U' r' F2 U2",
+    "htm": 6,
+    "sig": "C0.2_E0.0_EOP0011",
+    "canon": "C0.2_E0.0_EOP0011"
+  },
+  {
+    "id": "VHLS-1-6",
+    "name": "VHLS F2L-1 #6",
+    "group": "F2L 1",
+    "alg": "R' F R2 U R' U' F'",
+    "alts": [],
+    "setup": "F U R U' R2 F' R",
+    "htm": 7,
+    "sig": "C0.2_E0.0_EOP1010",
+    "canon": "C0.2_E0.0_EOP1010"
+  },
+  {
+    "id": "VHLS-1-7",
+    "name": "VHLS F2L-1 #7",
+    "group": "F2L 1",
+    "alg": "R' U' F U R U' F'",
+    "alts": [],
+    "setup": "F U R' U' F' U R",
+    "htm": 7,
+    "sig": "C0.2_E0.0_EOP0101",
+    "canon": "C0.2_E0.0_EOP0101"
+  },
+  {
+    "id": "VHLS-1-8",
+    "name": "VHLS F2L-1 #8",
+    "group": "F2L 1",
+    "alg": "M' U R U' r2 U2 R U R' U r",
+    "alts": [],
+    "setup": "r' U' R U' R' U2 r2 U R' U' M",
+    "htm": 12,
+    "sig": "C0.2_E0.0_EOP1111",
+    "canon": "C0.2_E0.0_EOP1111"
+  },
+  {
+    "id": "VHLS-2-1",
+    "name": "VHLS F2L-2 #1",
+    "group": "F2L 2",
+    "alg": "y U' L' U L",
+    "alts": [],
+    "setup": "L' U' L U y'",
+    "htm": 4,
+    "sig": "C0.1_E1.1_EO0P001",
+    "canon": "C0.1_E1.1_EO0P001"
+  },
+  {
+    "id": "VHLS-2-2",
+    "name": "VHLS F2L-2 #2",
+    "group": "F2L 2",
+    "alg": "U' R2 D r' U r D' R2",
+    "alts": [],
+    "setup": "R2 D r' U' r D' R2 U",
+    "htm": 8,
+    "sig": "C0.1_E1.1_EO1P011",
+    "canon": "C0.1_E1.1_EO1P011"
+  },
+  {
+    "id": "VHLS-2-3",
+    "name": "VHLS F2L-2 #3",
+    "group": "F2L 2",
+    "alg": "r U R' U' M",
+    "alts": [],
+    "setup": "M' U R U' r'",
+    "htm": 6,
+    "sig": "C0.1_E1.1_EO1P000",
+    "canon": "C0.1_E1.1_EO1P000"
+  },
+  {
+    "id": "VHLS-2-4",
+    "name": "VHLS F2L-2 #4",
+    "group": "F2L 2",
+    "alg": "U' F2 r U r' U F",
+    "alts": [],
+    "setup": "F' U' r U' r' F2 U",
+    "htm": 7,
+    "sig": "C0.1_E1.1_EO0P111",
+    "canon": "C0.1_E1.1_EO0P111"
+  },
+  {
+    "id": "VHLS-2-5",
+    "name": "VHLS F2L-2 #5",
+    "group": "F2L 2",
+    "alg": "U2 R2 B' R' B R'",
+    "alts": [
+      "U2 l R U' R' U l'"
+    ],
+    "setup": "R B' R B R2 U2",
+    "htm": 6,
+    "sig": "C0.1_E1.1_EO0P100",
+    "canon": "C0.1_E1.1_EO0P100"
+  },
+  {
+    "id": "VHLS-2-6",
+    "name": "VHLS F2L-2 #6",
+    "group": "F2L 2",
+    "alg": "R U2 R D r' U' r D' R2",
+    "alts": [],
+    "setup": "R2 D r' U r D' R' U2 R'",
+    "htm": 9,
+    "sig": "C0.1_E1.1_EO1P101",
+    "canon": "C0.1_E1.1_EO1P101"
+  },
+  {
+    "id": "VHLS-2-7",
+    "name": "VHLS F2L-2 #7",
+    "group": "F2L 2",
+    "alg": "d' F R U R' F'",
+    "alts": [],
+    "setup": "F R U' R' F' d",
+    "htm": 6,
+    "sig": "C0.1_E1.1_EO0P010",
+    "canon": "C0.1_E1.1_EO0P010"
+  },
+  {
+    "id": "VHLS-2-8",
+    "name": "VHLS F2L-2 #8",
+    "group": "F2L 2",
+    "alg": "r U r' U2 M' U M",
+    "alts": [],
+    "setup": "M' U' M U2 r U' r'",
+    "htm": 9,
+    "sig": "C0.1_E1.1_EO1P110",
+    "canon": "C0.1_E1.1_EO1P110"
+  },
+  {
+    "id": "VHLS-3-1",
+    "name": "VHLS F2L-3 #1",
+    "group": "F2L 3",
+    "alg": "y L' U' L",
+    "alts": [],
+    "setup": "L' U L y'",
+    "htm": 3,
+    "sig": "C0.2_E2.1_EO00P01",
+    "canon": "C0.2_E2.1_EO00P01"
+  },
+  {
+    "id": "VHLS-3-2",
+    "name": "VHLS F2L-3 #2",
+    "group": "F2L 3",
+    "alg": "y' S' R' U' R S",
+    "alts": [],
+    "setup": "S' R' U R S y",
+    "htm": 7,
+    "sig": "C0.2_E2.1_EO11P01",
+    "canon": "C0.2_E2.1_EO11P01"
+  },
+  {
+    "id": "VHLS-3-3",
+    "name": "VHLS F2L-3 #3",
+    "group": "F2L 3",
+    "alg": "R U' R' F' r U' r' F2",
+    "alts": [],
+    "setup": "F2 r U r' F R U R'",
+    "htm": 8,
+    "sig": "C0.2_E2.1_EO00P10",
+    "canon": "C0.2_E2.1_EO00P10"
+  },
+  {
+    "id": "VHLS-3-4",
+    "name": "VHLS F2L-3 #4",
+    "group": "F2L 3",
+    "alg": "U R2 D r' U' r D' R2",
+    "alts": [],
+    "setup": "R2 D r' U r D' R2 U'",
+    "htm": 8,
+    "sig": "C0.2_E2.1_EO01P11",
+    "canon": "C0.2_E2.1_EO01P11"
+  },
+  {
+    "id": "VHLS-3-5",
+    "name": "VHLS F2L-3 #5",
+    "group": "F2L 3",
+    "alg": "F' r U' r' F2 R U' R'",
+    "alts": [],
+    "setup": "R U R' F2 r U r' F",
+    "htm": 8,
+    "sig": "C0.2_E2.1_EO01P00",
+    "canon": "C0.2_E2.1_EO01P00"
+  },
+  {
+    "id": "VHLS-3-6",
+    "name": "VHLS F2L-3 #6",
+    "group": "F2L 3",
+    "alg": "U2 R' D' r U' r' D R2 U' R'",
+    "alts": [],
+    "setup": "R U R2 D' r U r' D R U2",
+    "htm": 10,
+    "sig": "C0.2_E2.1_EO10P11",
+    "canon": "C0.2_E2.1_EO10P11"
+  },
+  {
+    "id": "VHLS-3-7",
+    "name": "VHLS F2L-3 #7",
+    "group": "F2L 3",
+    "alg": "U' R' F R U R U' R2 F' R",
+    "alts": [],
+    "setup": "R' F R2 U R' U' R' F' R U",
+    "htm": 10,
+    "sig": "C0.2_E2.1_EO10P00",
+    "canon": "C0.2_E2.1_EO10P00"
+  },
+  {
+    "id": "VHLS-3-8",
+    "name": "VHLS F2L-3 #8",
+    "group": "F2L 3",
+    "alg": "R' F R2 U' M' U2 r' U' F'",
+    "alts": [],
+    "setup": "F U r U2 M U R2 F' R",
+    "htm": 10,
+    "sig": "C0.2_E2.1_EO11P10",
+    "canon": "C0.2_E2.1_EO11P10"
+  },
+  {
+    "id": "VHLS-4-1",
+    "name": "VHLS F2L-4 #1",
+    "group": "F2L 4",
+    "alg": "R U R'",
+    "alts": [],
+    "setup": "R U' R'",
+    "htm": 3,
+    "sig": "C0.1_E3.0_EO000P0",
+    "canon": "C0.1_E3.0_EO000P0"
+  },
+  {
+    "id": "VHLS-4-2",
+    "name": "VHLS F2L-4 #2",
+    "group": "F2L 4",
+    "alg": "R U R' U' F R U R' U' F'",
+    "alts": [],
+    "setup": "F U R U' R' F' U R U' R'",
+    "htm": 10,
+    "sig": "C0.1_E3.0_EO110P0",
+    "canon": "C0.1_E3.0_EO110P0"
+  },
+  {
+    "id": "VHLS-4-3",
+    "name": "VHLS F2L-4 #3",
+    "group": "F2L 4",
+    "alg": "R U R' F R U R' U' F'",
+    "alts": [],
+    "setup": "F U R U' R' F' R U' R'",
+    "htm": 9,
+    "sig": "C0.1_E3.0_EO001P1",
+    "canon": "C0.1_E3.0_EO001P1"
+  },
+  {
+    "id": "VHLS-4-4",
+    "name": "VHLS F2L-4 #4",
+    "group": "F2L 4",
+    "alg": "R U R' U' r' U2 R U R' U r",
+    "alts": [],
+    "setup": "r' U' R U' R' U2 r U R U' R'",
+    "htm": 11,
+    "sig": "C0.1_E3.0_EO101P0",
+    "canon": "C0.1_E3.0_EO101P0"
+  },
+  {
+    "id": "VHLS-4-5",
+    "name": "VHLS F2L-4 #5",
+    "group": "F2L 4",
+    "alg": "R U R' F U R U' R' F'",
+    "alts": [],
+    "setup": "F R U R' U' F' R U' R'",
+    "htm": 9,
+    "sig": "C0.1_E3.0_EO100P1",
+    "canon": "C0.1_E3.0_EO100P1"
+  },
+  {
+    "id": "VHLS-4-6",
+    "name": "VHLS F2L-4 #6",
+    "group": "F2L 4",
+    "alg": "R U' R' F2 r U r' F",
+    "alts": [],
+    "setup": "F' r U' r' F2 R U R'",
+    "htm": 8,
+    "sig": "C0.1_E3.0_EO011P0",
+    "canon": "C0.1_E3.0_EO011P0"
+  },
+  {
+    "id": "VHLS-4-7",
+    "name": "VHLS F2L-4 #7",
+    "group": "F2L 4",
+    "alg": "R U' R' U2 R' F R F'",
+    "alts": [],
+    "setup": "F R' F' R U2 R U R'",
+    "htm": 8,
+    "sig": "C0.1_E3.0_EO010P1",
+    "canon": "C0.1_E3.0_EO010P1"
+  },
+  {
+    "id": "VHLS-4-8",
+    "name": "VHLS F2L-4 #8",
+    "group": "F2L 4",
+    "alg": "R' D' r U' r' D R2 U R'",
+    "alts": [],
+    "setup": "R U' R2 D' r U r' D R",
+    "htm": 9,
+    "sig": "C0.1_E3.0_EO111P1",
+    "canon": "C0.1_E3.0_EO111P1"
+  }
+]

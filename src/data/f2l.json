@@ -1,0 +1,736 @@
+[
+  {
+    "id": "F2L-1",
+    "num": 1,
+    "name": "F2L 1",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U R U' R'",
+    "alts": [
+      "R' F R F'",
+      "U2 R U2 R'",
+      "U2 R' F R F' U2 R' F R F'"
+    ],
+    "setup": "R U R' U'",
+    "htm": 4,
+    "tip": "Case nhét cơ bản (Basic Insert) — thành thạo cả 4 góc FR, FL, BR, BL không xoay cube!",
+    "sig": "C0.2_E0.0",
+    "canon": "C0.2_E0.0"
+  },
+  {
+    "id": "F2L-2",
+    "num": 2,
+    "name": "F2L 2",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "y U' L' U L",
+    "alts": [
+      "F R' F' R",
+      "y' U' R' U R",
+      "r U R' U' M"
+    ],
+    "setup": "L' U' L U y'",
+    "htm": 4,
+    "tip": "Case nhét cơ bản (Basic Insert) — thành thạo cả 4 góc FR, FL, BR, BL không xoay cube!",
+    "sig": "C0.1_E1.1",
+    "canon": "C0.1_E1.1"
+  },
+  {
+    "id": "F2L-3",
+    "num": 3,
+    "name": "F2L 3",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "y L' U' L",
+    "alts": [
+      "F' U' F",
+      "y' R' U' R",
+      "U M R U' R' U M'"
+    ],
+    "setup": "L' U L y'",
+    "htm": 3,
+    "tip": "Case nhét cơ bản (Basic Insert) — thành thạo cả 4 góc FR, FL, BR, BL không xoay cube!",
+    "sig": "C0.2_E2.1",
+    "canon": "C0.2_E2.1"
+  },
+  {
+    "id": "F2L-4",
+    "num": 4,
+    "name": "F2L 4",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "R U R'",
+    "alts": [
+      "R U' R2 F R F' R U2 R'",
+      "R' D' r U r' D R2 U R'",
+      "U2 L R U' R' U L'"
+    ],
+    "setup": "R U' R'",
+    "htm": 3,
+    "tip": "Case nhét cơ bản (Basic Insert) — thành thạo cả 4 góc FR, FL, BR, BL không xoay cube!",
+    "sig": "C0.1_E3.0",
+    "canon": "C0.1_E3.0"
+  },
+  {
+    "id": "F2L-5",
+    "num": 5,
+    "name": "F2L 5",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U R' U2 R U' R'",
+    "alts": [
+      "U' R U R' U' R U2 R'",
+      "U' R U R' U R' F R F'",
+      "F2 L' U' L U F2"
+    ],
+    "setup": "R U R' U2 R U' R' U",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.2_E3.0",
+    "canon": "C0.2_E3.0"
+  },
+  {
+    "id": "F2L-6",
+    "num": 6,
+    "name": "F2L 6",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "d R' U' R U2 R' U R",
+    "alts": [
+      "y U L' U' L U2 L' U L",
+      "d R' U' R U R' U2 R",
+      "U' r U' R' U R U r'"
+    ],
+    "setup": "R' U' R U2 R' U R d'",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E2.1",
+    "canon": "C0.1_E2.1"
+  },
+  {
+    "id": "F2L-7",
+    "num": 7,
+    "name": "F2L 7",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U2 R' U2 R U' R'",
+    "alts": [
+      "U' R U2 R' U' R U2 R'",
+      "U' R U2 R' U R' F R F'",
+      "M' U' M U2 r U' r'"
+    ],
+    "setup": "R U R' U2 R U2 R' U",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.2_E2.0",
+    "canon": "C0.2_E2.0"
+  },
+  {
+    "id": "F2L-8",
+    "num": 8,
+    "name": "F2L 8",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "d R' U2 R U2 R' U R",
+    "alts": [
+      "r' U2 R2 U R2 U r",
+      "d R' U2 R U R' U2 R",
+      "y U L' U2 L U2 L' U L"
+    ],
+    "setup": "R' U' R U2 R' U2 R d'",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E3.1",
+    "canon": "C0.1_E3.1"
+  },
+  {
+    "id": "F2L-9",
+    "num": 9,
+    "name": "F2L 9",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U' R' U F' U' F",
+    "alts": [
+      "F R U R' U' F' R U' R'",
+      "U' R U' R' d R' U' R",
+      "y' U R' U' R U' R' U' R"
+    ],
+    "setup": "F' U F U' R U R' U",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.2_E3.1",
+    "canon": "C0.2_E3.1"
+  },
+  {
+    "id": "F2L-10",
+    "num": 10,
+    "name": "F2L 10",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U R' U R U R'",
+    "alts": [
+      "U y' R' U R U' y R U R'",
+      "U2 R U' R' U' R U R'",
+      "d R' U R d' R U R'"
+    ],
+    "setup": "R U' R' U' R U' R' U",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E2.0",
+    "canon": "C0.1_E2.0"
+  },
+  {
+    "id": "F2L-11",
+    "num": 11,
+    "name": "F2L 11",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U2 R' U F' U' F",
+    "alts": [
+      "U' R U2 R' d R' U' R",
+      "y' R U2 R2 U' R2 U' R'",
+      "R U' R' U R U' R2 F R F' R U' R'"
+    ],
+    "setup": "F' U F U' R U2 R' U",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.2_E0.1",
+    "canon": "C0.2_E0.1"
+  },
+  {
+    "id": "F2L-12",
+    "num": 12,
+    "name": "F2L 12",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "R U' R' U R U' R' U2 R U' R'",
+    "alts": [
+      "R' U2 R2 U R2 U R",
+      "U F' U2 F U' R U R'",
+      "U R U' R' U' R U R' U' R U R'"
+    ],
+    "setup": "R U R' U2 R U R' U' R U R'",
+    "htm": 11,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E1.0",
+    "canon": "C0.1_E1.0"
+  },
+  {
+    "id": "F2L-13",
+    "num": 13,
+    "name": "F2L 13",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "y' U R' U R U' R' U' R",
+    "alts": [
+      "d R' U R U' R' U' R",
+      "M' U' R U R' U' R U2 r'",
+      "U R U' R' U R U' R' U' F' U F"
+    ],
+    "setup": "R' U R U R' U' R U' y",
+    "htm": 8,
+    "tip": "Có biến thể không xoay cube: d R' U R U' R' U' R",
+    "sig": "C0.2_E1.1",
+    "canon": "C0.2_E1.1"
+  },
+  {
+    "id": "F2L-14",
+    "num": 14,
+    "name": "F2L 14",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "U' R U' R' U R U R'",
+    "alts": [
+      "y L' U2 L U2 F U2 F' U F U' F'",
+      "R U' R' U R U2 R' U2 R U' R'"
+    ],
+    "setup": "R U' R' U' R U R' U",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E0.0",
+    "canon": "C0.1_E0.0"
+  },
+  {
+    "id": "F2L-15",
+    "num": 15,
+    "name": "F2L 15",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "R U R' U2 R U' R' U R U' R'",
+    "alts": [
+      "y L' U L U2 y' R U R'",
+      "R U2 R' U R U R' U R U' R'",
+      "y' R' U R U2 y R U R'"
+    ],
+    "setup": "R U R' U' R U R' U2 R U' R'",
+    "htm": 11,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.2_E1.0",
+    "canon": "C0.2_E1.0"
+  },
+  {
+    "id": "F2L-16",
+    "num": 16,
+    "name": "F2L 16",
+    "group": "Free in U Layer",
+    "groupVi": "Cả 2 ở tầng U",
+    "alg": "R U' R' U2 F' U' F",
+    "alts": [
+      "R U' R' U2 y L' U' L",
+      "R2 B' R' B R' U2 R U' R'",
+      "U F R U R' U' F' U R U' R'"
+    ],
+    "setup": "F' U F U2 R U R'",
+    "htm": 7,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.1_E0.1",
+    "canon": "C0.1_E0.1"
+  },
+  {
+    "id": "F2L-17",
+    "num": 17,
+    "name": "F2L 17",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "R U2 R' U' R U R'",
+    "alts": [
+      "U' R U' R' U2 R U2 R2 F R F'",
+      "y L F' L' F L' U L U' L' U L"
+    ],
+    "setup": "R U' R' U R U2 R'",
+    "htm": 7,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E0.0",
+    "canon": "C0.0_E0.0"
+  },
+  {
+    "id": "F2L-18",
+    "num": 18,
+    "name": "F2L 18",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "y' R' U2 R U R' U' R",
+    "alts": [
+      "R' F R F' R U' R' U R U' R'",
+      "y L' U2 L U L' U' L",
+      "R U R' U' R U R' U' F R' F' R"
+    ],
+    "setup": "R' U R U' R' U2 R y",
+    "htm": 7,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.0_E1.1",
+    "canon": "C0.0_E1.1"
+  },
+  {
+    "id": "F2L-19",
+    "num": 19,
+    "name": "F2L 19",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "U R U2 R' U R U' R'",
+    "alts": [
+      "R U' R' U R U' R' U R U R'",
+      "U R U2 R2 F R F'",
+      "y U F U2 F2 L F L'"
+    ],
+    "setup": "R U R' U' R U2 R' U'",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E3.0",
+    "canon": "C0.0_E3.0"
+  },
+  {
+    "id": "F2L-20",
+    "num": 20,
+    "name": "F2L 20",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "y' U' R' U2 R U' R' U R",
+    "alts": [
+      "y U' L' U2 L U' L' U L",
+      "y L' U L U' L' U L U' L' U' L",
+      "y' R' U R U' R' U R U' R' U' R"
+    ],
+    "setup": "R' U' R U R' U2 R U y",
+    "htm": 8,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E2.1",
+    "canon": "C0.0_E2.1"
+  },
+  {
+    "id": "F2L-21",
+    "num": 21,
+    "name": "F2L 21",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "R U' R' U2 R U R'",
+    "alts": [
+      "U2 R U R' U R U' R'",
+      "y F R U2 R' F'",
+      "U2 R U R2 F R F'"
+    ],
+    "setup": "R U' R' U2 R U R'",
+    "htm": 7,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E2.0",
+    "canon": "C0.0_E2.0"
+  },
+  {
+    "id": "F2L-22",
+    "num": 22,
+    "name": "F2L 22",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "F' L' U2 L F",
+    "alts": [
+      "y' R' U R U2 R' U' R",
+      "r U' r' U2 r U r'",
+      "y L' U L U2 L' U' L"
+    ],
+    "setup": "F' L' U2 L F",
+    "htm": 5,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E3.1",
+    "canon": "C0.0_E3.1"
+  },
+  {
+    "id": "F2L-23",
+    "num": 23,
+    "name": "F2L 23",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "R U R' U2 R U R' U' R U R'",
+    "alts": [
+      "U R U' R' U' R U' R' U R U' R'",
+      "U2 R2 U2 R' U' R U' R2",
+      "U R U' R' U' R U' R2 F R F'"
+    ],
+    "setup": "R U' R' U R U' R' U2 R U' R'",
+    "htm": 11,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E1.0",
+    "canon": "C0.0_E1.0"
+  },
+  {
+    "id": "F2L-24",
+    "num": 24,
+    "name": "F2L 24",
+    "group": "White Facing Up",
+    "groupVi": "Mặt trắng hướng lên U",
+    "alg": "F U R U' R' F' R U' R'",
+    "alts": [
+      "y U' L' U L U L' U L U' L' U L",
+      "U' R U R2 F R F' R U' R'",
+      "U' R U R' U R U' R' U y' R' U R"
+    ],
+    "setup": "R U R' F R U R' U' F'",
+    "htm": 9,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C0.0_E0.1",
+    "canon": "C0.0_E0.1"
+  },
+  {
+    "id": "F2L-25",
+    "num": 25,
+    "name": "F2L 25",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "R' F' R U R U' R' F",
+    "alts": [
+      "R' U' R' U' R' U R U R",
+      "y U' L' U L y' U R U' R'",
+      "U' R' F R F' R U R'"
+    ],
+    "setup": "F' R U R' U' R' F R",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.0_E0.0",
+    "canon": "C4.0_E0.0"
+  },
+  {
+    "id": "F2L-26",
+    "num": 26,
+    "name": "F2L 26",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "U R U' R' U' F' U F",
+    "alts": [
+      "y r U r' U' r' F r F'",
+      "U R U' R' F R' F' R",
+      "U R U' R' d' L' U L"
+    ],
+    "setup": "F' U' F U R U R' U'",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.0_E1.1",
+    "canon": "C4.0_E0.1"
+  },
+  {
+    "id": "F2L-27",
+    "num": 27,
+    "name": "F2L 27",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "R U' R' U R U' R'",
+    "alts": [
+      "R U' R2 F R F'",
+      "y L' U' L U2 F U' F'"
+    ],
+    "setup": "R U R' U' R U R'",
+    "htm": 7,
+    "tip": "Góc đã ở trong slot — tách/ghép nhanh bằng Sexy Move hoặc Keyhole nếu slot kế bên trống!",
+    "sig": "C4.1_E0.0",
+    "canon": "C4.1_E0.0"
+  },
+  {
+    "id": "F2L-28",
+    "num": 28,
+    "name": "F2L 28",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "y L' U L U' L' U L",
+    "alts": [
+      "y' R' U R U' R' U R",
+      "R U R' U' F R' F' R",
+      "R U R' U2 F' U F"
+    ],
+    "setup": "L' U' L U L' U' L y'",
+    "htm": 7,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.2_E1.1",
+    "canon": "C4.2_E0.1"
+  },
+  {
+    "id": "F2L-29",
+    "num": 29,
+    "name": "F2L 29",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "R' F R F' R' F R F'",
+    "alts": [
+      "y' R' U' R U R' U' R",
+      "y L' U' L U L' U' L",
+      "M' U R U' r' U R U' R'"
+    ],
+    "setup": "F R' F' R F R' F' R",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.1_E1.1",
+    "canon": "C4.1_E0.1"
+  },
+  {
+    "id": "F2L-30",
+    "num": 30,
+    "name": "F2L 30",
+    "group": "Corner in Slot",
+    "groupVi": "Góc nằm trong slot",
+    "alg": "R U R' U' R U R'",
+    "alts": [
+      "F R' F' R F R' F' R",
+      "y U' L' U' L U2 F U2 F' U F U' F'"
+    ],
+    "setup": "R U' R' U R U' R'",
+    "htm": 7,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.2_E0.0",
+    "canon": "C4.2_E0.0"
+  },
+  {
+    "id": "F2L-31",
+    "num": 31,
+    "name": "F2L 31",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "U' R' F R F' R U' R'",
+    "alts": [
+      "l F' R U' R' U l'",
+      "R U' R' y L' U2 L",
+      "U' R' F R F' U' R' F R F'"
+    ],
+    "setup": "R U R' F R' F' R U",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.0_E8.1",
+    "canon": "C0.0_E8.1"
+  },
+  {
+    "id": "F2L-32",
+    "num": 32,
+    "name": "F2L 32",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "R U R' U' R U R' U' R U R'",
+    "alts": [
+      "U R U' R' U R U' R' U R U' R'",
+      "y L' U' L U L' U' L U L' U' L",
+      "R2 U R2 U R2 U2 R2"
+    ],
+    "setup": "R U' R' U R U' R' U R U' R'",
+    "htm": 11,
+    "tip": "Cạnh đã ở trong slot — nếu slot khác đang trống có thể dùng Keyhole cực ngắn!",
+    "sig": "C0.0_E8.0",
+    "canon": "C0.0_E8.0"
+  },
+  {
+    "id": "F2L-33",
+    "num": 33,
+    "name": "F2L 33",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "U' R U' R' U2 R U' R'",
+    "alts": [
+      "U' R U' R' U R' F R F'",
+      "U' R U' R' U' R U2 R'",
+      "y R' D R U' R' D' R"
+    ],
+    "setup": "R U R' U2 R U R' U",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.2_E8.0",
+    "canon": "C0.2_E8.0"
+  },
+  {
+    "id": "F2L-34",
+    "num": 34,
+    "name": "F2L 34",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "U R U R' U2 R U R'",
+    "alts": [
+      "U' R U2 R' U R U R'",
+      "y U L' U L U2 L' U L",
+      "y' U R' U R U2 R' U R"
+    ],
+    "setup": "R U' R' U2 R U' R' U'",
+    "htm": 8,
+    "tip": "Cạnh đã ở trong slot — nếu slot khác đang trống có thể dùng Keyhole cực ngắn!",
+    "sig": "C0.1_E8.0",
+    "canon": "C0.1_E8.0"
+  },
+  {
+    "id": "F2L-35",
+    "num": 35,
+    "name": "F2L 35",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "U' R U R' U F' U' F",
+    "alts": [
+      "U M' U R U' r' R U' R'",
+      "U2 R U R' F R' F' R",
+      "U' l U' R U l' U R'"
+    ],
+    "setup": "F' U F U' R U' R' U",
+    "htm": 8,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.2_E8.1",
+    "canon": "C0.2_E8.1"
+  },
+  {
+    "id": "F2L-36",
+    "num": 36,
+    "name": "F2L 36",
+    "group": "Edge in Slot",
+    "groupVi": "Cạnh nằm trong slot",
+    "alg": "U2 R' F R F' U2 R U R'",
+    "alts": [
+      "U F' U' F U' R U R'",
+      "R2 u R U R' U' u' R' U R'",
+      "y U L' U' L y' U' R U R'"
+    ],
+    "setup": "R U' R' U2 F R' F' R U2",
+    "htm": 9,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C0.1_E8.1",
+    "canon": "C0.1_E8.1"
+  },
+  {
+    "id": "F2L-37",
+    "num": 37,
+    "name": "F2L 37",
+    "group": "Both in Slot",
+    "groupVi": "Cả 2 nằm trong slot",
+    "alg": "R2 U2 F R2 F' U2 R' U R'",
+    "alts": [
+      "R U' R' d R' U2 R U2 R' U R",
+      "R U R' U2 R U2 R' U F' U' F",
+      "R' F R F' R U' R' U R U' R' U2 R U' R'"
+    ],
+    "setup": "R U' R U2 F R2 F' U2 R2",
+    "htm": 9,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.0_E8.1",
+    "canon": "C4.0_E8.1"
+  },
+  {
+    "id": "F2L-38",
+    "num": 38,
+    "name": "F2L 38",
+    "group": "Both in Slot",
+    "groupVi": "Cả 2 nằm trong slot",
+    "alg": "R U R' U' R U2 R' U' R U R'",
+    "alts": [
+      "R2 U2 R' U' R U' R' U2 R'",
+      "R U' R' U' R U R' U2 R U' R'",
+      "F R' F' R2 U2 R' U' R U R'"
+    ],
+    "setup": "R U' R' U R U2 R' U R U' R'",
+    "htm": 11,
+    "tip": "Có biến thể Sledgehammer/Hedge giúp kiểm soát cạnh vàng (Edge Control) ở cặp cuối!",
+    "sig": "C4.1_E8.0",
+    "canon": "C4.1_E8.0"
+  },
+  {
+    "id": "F2L-39",
+    "num": 39,
+    "name": "F2L 39",
+    "group": "Both in Slot",
+    "groupVi": "Cả 2 nằm trong slot",
+    "alg": "R U R' U2 R U' R' U R U R'",
+    "alts": [
+      "R U' R' U R U2 R' U R U' R'",
+      "R U2 R' U R U' R' U R U R'",
+      "R U2 R U R' U R U2 R2"
+    ],
+    "setup": "R U' R' U' R U R' U2 R U' R'",
+    "htm": 11,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C4.2_E8.0",
+    "canon": "C4.2_E8.0"
+  },
+  {
+    "id": "F2L-40",
+    "num": 40,
+    "name": "F2L 40",
+    "group": "Both in Slot",
+    "groupVi": "Cả 2 nằm trong slot",
+    "alg": "R U' R' F R U R' U' F' R U' R'",
+    "alts": [
+      "r U' r' U2 r U r' R U R'",
+      "F' L' U2 L F R U R'",
+      "R F U R U' R' F' U' R'"
+    ],
+    "setup": "R U R' F U R U' R' F' R U R'",
+    "htm": 12,
+    "tip": "Nhớ nhìn vị trí màu trắng của góc và hướng màu mặt U của cạnh để nhận diện tức thì.",
+    "sig": "C4.1_E8.1",
+    "canon": "C4.1_E8.1"
+  },
+  {
+    "id": "F2L-41",
+    "num": 41,
+    "name": "F2L 41",
+    "group": "Both in Slot",
+    "groupVi": "Cả 2 nằm trong slot",
+    "alg": "R U R' U' R U' R' U2 y' R' U' R",
+    "alts": [
+      "R U F R U R' U' F' R'",
+      "R U' R' F' L' U2 L F",
+      "R U' M' U' r' U2 r U r'"
+    ],
+    "setup": "R' U R y U2 R U R' U R U' R'",
+    "htm": 11,
+    "tip": "Có biến thể không xoay cube: R U F R U R' U' F' R'",
+    "sig": "C4.2_E8.1",
+    "canon": "C4.2_E8.1"
+  }
+]

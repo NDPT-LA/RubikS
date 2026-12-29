@@ -1,0 +1,371 @@
+[
+  {
+    "id": "PLL-Ua",
+    "name": "Ua-Perm",
+    "group": "EPLL",
+    "groupVi": "Hoán vị cạnh (EPLL)",
+    "isTwoLook": true,
+    "cue": "1 mặt full thanh 3 + 3 cạnh xoay ngược chiều kim đồng hồ",
+    "alg": "R2 U' R' U' R U R U R U' R",
+    "alts": [
+      "R U' R U R U R U' R' U' R2",
+      "M2 U M U2 M' U M2",
+      "M2 U M' U2 M U M2",
+      "R U R' U R' U' R2 U' R' U R' U R"
+    ],
+    "setup": "R' U R' U' R' U' R' U R U R2",
+    "htm": 11,
+    "order": 3,
+    "sig": "000121232313",
+    "canon": "000121232313"
+  },
+  {
+    "id": "PLL-Ub",
+    "name": "Ub-Perm",
+    "group": "EPLL",
+    "groupVi": "Hoán vị cạnh (EPLL)",
+    "isTwoLook": true,
+    "cue": "1 mặt full thanh 3 + 3 cạnh xoay cùng chiều kim đồng hồ",
+    "alg": "R' U R' U' R' U' R' U R U R2",
+    "alts": [
+      "M2 U' M U2 M' U' M2",
+      "M2 U' M' U2 M U' M2"
+    ],
+    "setup": "R2 U' R' U' R U R U R U' R",
+    "htm": 11,
+    "order": 3,
+    "sig": "000131212323",
+    "canon": "000131212323"
+  },
+  {
+    "id": "PLL-H",
+    "name": "H-Perm",
+    "group": "EPLL",
+    "groupVi": "Hoán vị cạnh (EPLL)",
+    "isTwoLook": true,
+    "cue": "4 mặt đối xứng — mỗi cạnh giữa đối màu với 2 góc hai bên",
+    "alg": "M2 U' M2 U2 M2 U' M2",
+    "alts": [
+      "M2 U M2 U2 M2 U M2"
+    ],
+    "setup": "M2 U M2 U2 M2 U M2",
+    "htm": 11,
+    "order": 2,
+    "sig": "020131202313",
+    "canon": "020131202313"
+  },
+  {
+    "id": "PLL-Z",
+    "name": "Z-Perm",
+    "group": "EPLL",
+    "groupVi": "Hoán vị cạnh (EPLL)",
+    "isTwoLook": true,
+    "cue": "2 cặp cạnh kề đổi chỗ — mẫu caro đối xứng chéo",
+    "alg": "M' U' M2 U' M2 U' M' U2 M2",
+    "alts": [
+      "M' U M2 U M2 U M' U2 M2",
+      "M2 U' M2 U' M' U2 M2 U2 M'",
+      "M2 U M2 U M' U2 M2 U2 M'"
+    ],
+    "setup": "M2 U2 M U M2 U M2 U M",
+    "htm": 14,
+    "order": 4,
+    "sig": "010101232323",
+    "canon": "010101232323"
+  },
+  {
+    "id": "PLL-Aa",
+    "name": "Aa-Perm",
+    "group": "CPLL",
+    "groupVi": "Hoán vị góc (CPLL)",
+    "isTwoLook": false,
+    "cue": "Đèn pha (headlights) + khối 2x2 góc liền kề",
+    "alg": "l' U R' D2 R U' R' D2 R2 x'",
+    "alts": [
+      "x' R2 D2 R' U' R D2 R' U R' x"
+    ],
+    "setup": "x R2 D2 R U R' D2 R U' l",
+    "htm": 9,
+    "order": 3,
+    "sig": "002310121233",
+    "canon": "002310121233"
+  },
+  {
+    "id": "PLL-Ab",
+    "name": "Ab-Perm",
+    "group": "CPLL",
+    "groupVi": "Hoán vị góc (CPLL)",
+    "isTwoLook": false,
+    "cue": "Đèn pha + khối 2x2 nằm đối xứng gương với Aa",
+    "alg": "x R2 D2 R U R' D2 R U' R x'",
+    "alts": [
+      "x' R U' R D2 R' U R D2 R2 x"
+    ],
+    "setup": "x R' U R' D2 R U' R' D2 R2 x'",
+    "htm": 9,
+    "order": 3,
+    "sig": "001212320133",
+    "canon": "001212320133"
+  },
+  {
+    "id": "PLL-E",
+    "name": "E-Perm",
+    "group": "CPLL",
+    "groupVi": "Hoán vị góc (CPLL)",
+    "isTwoLook": false,
+    "cue": "Không có đèn pha, không có block 2 — 4 cạnh đều đúng vị trí",
+    "alg": "x' R U' R' D R U R' D' R U R' D R U' R' D' x",
+    "alts": [],
+    "setup": "x' D R U R' D' R U' R' D R U' R' D' R U R' x",
+    "htm": 16,
+    "order": 2,
+    "sig": "012321230103",
+    "canon": "012321230103"
+  },
+  {
+    "id": "PLL-Ga",
+    "name": "Ga-Perm",
+    "group": "G-Perms",
+    "groupVi": "Nhóm G-Perm",
+    "isTwoLook": false,
+    "cue": "Đèn pha bên trái + block 2x1 ở mặt trước-phải (góc xa)",
+    "alg": "R2 u R' U R' U' R u' R2 y' R' U R",
+    "alts": [
+      "R2 U R' U R' U' R U' R2 D U' R' U R D'"
+    ],
+    "setup": "R' U' R y R2 u R' U R U' R u' R2",
+    "htm": 12,
+    "order": 4,
+    "sig": "011230102323",
+    "canon": "011230102323"
+  },
+  {
+    "id": "PLL-Gb",
+    "name": "Gb-Perm",
+    "group": "G-Perms",
+    "groupVi": "Nhóm G-Perm",
+    "isTwoLook": false,
+    "cue": "Đèn pha bên trái + block 2x1 ở mặt sau-phải",
+    "alg": "F' U' F R2 u R' U R U' R u' R2",
+    "alts": [
+      "R' U' R y R2 u R' U R U' R u' R2",
+      "R' U' R U D' R2 U R' U R U' R U' R2 D"
+    ],
+    "setup": "R2 u R' U R' U' R u' R2 F' U F",
+    "htm": 12,
+    "order": 3,
+    "sig": "022310131203",
+    "canon": "020132311203"
+  },
+  {
+    "id": "PLL-Gc",
+    "name": "Gc-Perm",
+    "group": "G-Perms",
+    "groupVi": "Nhóm G-Perm",
+    "isTwoLook": false,
+    "cue": "Đèn pha bên trái + block 2x1 ở mặt sau-trái (gần sau)",
+    "alg": "R2 u' R U' R U R' u R2 y R U' R'",
+    "alts": [
+      "R2 u' R U' R U R' D x' U2 r U' r'",
+      "R2 F2 R U2 R U2 R' F R U R' U' R' F R2",
+      "R2 U' R U' R U R' U R2 D' U R U' R' D"
+    ],
+    "setup": "R U R' y' R2 u' R U' R' U R' u R2",
+    "htm": 12,
+    "order": 4,
+    "sig": "021230112303",
+    "canon": "001232310123"
+  },
+  {
+    "id": "PLL-Gd",
+    "name": "Gd-Perm",
+    "group": "G-Perms",
+    "groupVi": "Nhóm G-Perm",
+    "isTwoLook": false,
+    "cue": "Đèn pha bên trái + block 2x1 ở mặt trước-trái (gần trước)",
+    "alg": "R U R' y' R2 u' R U' R' U R' u R2",
+    "alts": [
+      "R U R' U' D R2 U' R U' R' U R' U R2 D'"
+    ],
+    "setup": "R2 u' R U' R U R' u R2 y R U' R'",
+    "htm": 12,
+    "order": 4,
+    "sig": "031220102313",
+    "canon": "002320131213"
+  },
+  {
+    "id": "PLL-Ra",
+    "name": "Ra-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": false,
+    "cue": "Đèn pha mặt trước + block 2x1 nối liền bên phải đèn pha",
+    "alg": "R U R' F' R U2 R' U2 R' F R U R U2 R'",
+    "alts": [
+      "R U' R' U' R U R D R' U' R D' R' U2 R'",
+      "L U2 L' U2 L F' L' U' L U L F L2"
+    ],
+    "setup": "R U2 R' U' R' F' R U2 R U2 R' F R U' R'",
+    "htm": 15,
+    "order": 3,
+    "sig": "001210132323",
+    "canon": "001210132323"
+  },
+  {
+    "id": "PLL-Rb",
+    "name": "Rb-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": false,
+    "cue": "Đèn pha mặt trước + block 2x1 nối liền bên trái đèn pha",
+    "alg": "R' U2 R U2 R' F R U R' U' R' F' R2",
+    "alts": [
+      "R' U2 R' D' R U' R' D R U R U' R' U' R"
+    ],
+    "setup": "R2 F R U R U' R' F' R U2 R' U2 R",
+    "htm": 13,
+    "order": 3,
+    "sig": "010102321233",
+    "canon": "010102321233"
+  },
+  {
+    "id": "PLL-Ja",
+    "name": "Ja-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": false,
+    "cue": "1 thanh full 3 + block 2x1 nằm bên trái (gương của Jb)",
+    "alg": "R' U L' U2 R U' R' U2 R L",
+    "alts": [
+      "L' U R' z R2 U R' U' R2 U D",
+      "x R2 F R F' R U2 r' U r U2 x'",
+      "L' U' L F L' U' L U L F' L2 U L"
+    ],
+    "setup": "R' L' U2 R U R' U2 L U' R",
+    "htm": 10,
+    "order": 3,
+    "sig": "000112331223",
+    "canon": "000112331223"
+  },
+  {
+    "id": "PLL-Jb",
+    "name": "Jb-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": false,
+    "cue": "1 thanh full 3 bên trái + 1 block 2x1 ở mặt trước-phải",
+    "alg": "R U R' F' R U R' U' R' F R2 U' R'",
+    "alts": [],
+    "setup": "R U R2 F' R U R U' R' F R U' R'",
+    "htm": 13,
+    "order": 3,
+    "sig": "011200122333",
+    "canon": "000122311233"
+  },
+  {
+    "id": "PLL-Na",
+    "name": "Na-Perm",
+    "group": "Diagonal",
+    "groupVi": "Đổi góc chéo (Diag)",
+    "isTwoLook": false,
+    "cue": "4 mặt đều có block 2x1 nằm bên PHẢI mỗi mặt",
+    "alg": "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
+    "alts": [
+      "z D R' U R2 D' R U' D R' U R2 D' R U' z'",
+      "z U R' D R2 U' R D' U R' D R2 U' R D' z'"
+    ],
+    "setup": "R U R' U2 R U R2 F' R U R U' R' F R U' R' U' R U' R'",
+    "htm": 21,
+    "order": 2,
+    "sig": "022311200133",
+    "canon": "022311200133"
+  },
+  {
+    "id": "PLL-Nb",
+    "name": "Nb-Perm",
+    "group": "Diagonal",
+    "groupVi": "Đổi góc chéo (Diag)",
+    "isTwoLook": false,
+    "cue": "4 mặt đều có block 2x1 nằm bên TRÁI mỗi mặt",
+    "alg": "z D' R U' R2 D R' U D' R U' R2 D R' U z'",
+    "alts": [
+      "R' U R U' R' F' U' F R U R' F R' F' R U' R",
+      "R' U R U' R' F' U' F R U R' U' R U' f R f'",
+      "z U' R D' R2 U R' D U' R D' R2 U R' D z'"
+    ],
+    "setup": "z U' R D' R2 U R' U' D R D' R2 U R' D z'",
+    "htm": 14,
+    "order": 2,
+    "sig": "002331220113",
+    "canon": "002331220113"
+  },
+  {
+    "id": "PLL-Y",
+    "name": "Y-Perm",
+    "group": "Diagonal",
+    "groupVi": "Đổi góc chéo (Diag)",
+    "isTwoLook": true,
+    "cue": "2 block 2x1 kề nhau tạo hình chữ L, không có đèn pha",
+    "alg": "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+    "alts": [
+      "F R' F R2 U' R' U' R U R' F' R U R' U' F'"
+    ],
+    "setup": "F R' F' R U R U' R' F R U' R' U R U R' F'",
+    "htm": 17,
+    "order": 2,
+    "sig": "002311230123",
+    "canon": "002311230123"
+  },
+  {
+    "id": "PLL-F",
+    "name": "F-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": false,
+    "cue": "1 thanh full 3 bên trái, 3 mặt còn lại không có đèn pha hay block",
+    "alg": "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
+    "alts": [
+      "R' U2 R' d' R' F' R2 U' R' U R' F R U' F"
+    ],
+    "setup": "R' U' R U' R' U R U R2 F' R U R U' R' F U R",
+    "htm": 18,
+    "order": 2,
+    "sig": "021210102333",
+    "canon": "000132321213"
+  },
+  {
+    "id": "PLL-T",
+    "name": "T-Perm",
+    "group": "Adjacent",
+    "groupVi": "Đổi góc kề (Adj)",
+    "isTwoLook": true,
+    "cue": "Đèn pha bên trái + 2 thanh 2x1 song song ở mặt trước và sau",
+    "alg": "R U R' U' R' F R2 U' R' U' R U R' F'",
+    "alts": [],
+    "setup": "F R U' R' U R U R2 F' R U R U' R'",
+    "htm": 14,
+    "order": 2,
+    "sig": "001230122313",
+    "canon": "001230122313"
+  },
+  {
+    "id": "PLL-V",
+    "name": "V-Perm",
+    "group": "Diagonal",
+    "groupVi": "Đổi góc chéo (Diag)",
+    "isTwoLook": false,
+    "cue": "1 khối 2x2 ở góc trước-trái, 2 mặt còn lại không đèn pha",
+    "alg": "R' U R' d' R' F' R2 U' R' U R' F R F",
+    "alts": [
+      "z D' R2 D R2 U R' D' R U' R U R' D R U' z'",
+      "L' U L' U' y' R' F' R2 U' R' U R' F R F",
+      "R' U R U' x' U R U2 R' U' R U' R' U2 R U R' U' x",
+      "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2"
+    ],
+    "setup": "F' R' F' R U' R U R2 F R d R U' R",
+    "htm": 14,
+    "order": 12,
+    "sig": "002321210133",
+    "canon": "002321210133"
+  }
+]

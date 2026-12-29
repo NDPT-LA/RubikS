@@ -1,0 +1,475 @@
+[
+  {
+    "id": "COLL-Sune-1",
+    "name": "COLL Sune #1",
+    "group": "Sune",
+    "alg": "R U R' U R U2 R'",
+    "alts": [],
+    "setup": "R U2 R' U' R U' R'",
+    "htm": 7,
+    "sig": "03UU3221U10U",
+    "canon": "03U32U21UU10"
+  },
+  {
+    "id": "COLL-Sune-2",
+    "name": "COLL Sune #2",
+    "group": "Sune",
+    "alg": "R U' L' U R' U' L",
+    "alts": [],
+    "setup": "L' U R U' L U R'",
+    "htm": 7,
+    "sig": "03UU2132U10U",
+    "canon": "03U21U10UU32"
+  },
+  {
+    "id": "COLL-Sune-3",
+    "name": "COLL Sune #3",
+    "group": "Sune",
+    "alg": "R U R' U R2 D R' U2 R D' R2",
+    "alts": [],
+    "setup": "R2 D R' U2 R D' R2 U' R U' R'",
+    "htm": 11,
+    "sig": "03U10U32UU21",
+    "canon": "03U10U32UU21"
+  },
+  {
+    "id": "COLL-Sune-4",
+    "name": "COLL Sune #4",
+    "group": "Sune",
+    "alg": "R U R' U R U' R D R' U' R D' R2",
+    "alts": [
+      "R2 D' R U' R' D R U' R U R' U R"
+    ],
+    "setup": "R2 D R' U R D' R' U R' U' R U' R'",
+    "htm": 13,
+    "sig": "U0321U10U32U",
+    "canon": "03U21UU3210U"
+  },
+  {
+    "id": "COLL-Sune-5",
+    "name": "COLL Sune #5",
+    "group": "Sune",
+    "alg": "R2 F R U R U' R' F' R U' R' U R",
+    "alts": [
+      "R2 D' R U2 R' D R2 U R' U R",
+      "R' D' R U R' D R2 U R' U2 R U R'"
+    ],
+    "setup": "R' U' R U R' F R U R' U' R' F' R2",
+    "htm": 13,
+    "sig": "03UU2110U32U",
+    "canon": "03U10UU3221U"
+  },
+  {
+    "id": "COLL-Sune-6",
+    "name": "COLL Sune #6",
+    "group": "Sune",
+    "alg": "R U R' F' R U R' U R U2 R' F R U' R'",
+    "alts": [],
+    "setup": "R U R' F' R U2 R' U' R U' R' F R U' R'",
+    "htm": 15,
+    "sig": "03U10U21UU32",
+    "canon": "03U10U21UU32"
+  },
+  {
+    "id": "COLL-AntiSune-1",
+    "name": "COLL AntiSune #1",
+    "group": "AntiSune",
+    "alg": "R' U' R U' R' U2 R",
+    "alts": [],
+    "setup": "R' U2 R U R' U R",
+    "htm": 7,
+    "sig": "0U13U0U321U2",
+    "canon": "0U13U02U3U21"
+  },
+  {
+    "id": "COLL-AntiSune-2",
+    "name": "COLL AntiSune #2",
+    "group": "AntiSune",
+    "alg": "L' U R U' L U R'",
+    "alts": [],
+    "setup": "R U' L' U R' U' L",
+    "htm": 7,
+    "sig": "U031U20U12U3",
+    "canon": "0U12U3U031U2"
+  },
+  {
+    "id": "COLL-AntiSune-3",
+    "name": "COLL AntiSune #3",
+    "group": "AntiSune",
+    "alg": "R' U' R U' R2 D' R U2 R' D R2",
+    "alts": [],
+    "setup": "R2 D' R U2 R' D R2 U R' U R",
+    "htm": 11,
+    "sig": "U032U30U11U2",
+    "canon": "0U11U2U032U3"
+  },
+  {
+    "id": "COLL-AntiSune-4",
+    "name": "COLL AntiSune #4",
+    "group": "AntiSune",
+    "alg": "R U R' F' R U2 R' U' R U' R' F R U' R'",
+    "alts": [],
+    "setup": "R U R' F' R U R' U R U2 R' F R U' R'",
+    "htm": 15,
+    "sig": "0U11U2U323U0",
+    "canon": "0U11U22U3U03"
+  },
+  {
+    "id": "COLL-AntiSune-5",
+    "name": "COLL AntiSune #5",
+    "group": "AntiSune",
+    "alg": "R U R' F' R U2 R' U2 R' F R2 U' R'",
+    "alts": [
+      "R2 D R' U2 R D' R2 U' R U' R'"
+    ],
+    "setup": "R U R2 F' R U2 R U2 R' F R U' R'",
+    "htm": 13,
+    "sig": "0U12U3U213U0",
+    "canon": "0U11U23U0U32"
+  },
+  {
+    "id": "COLL-AntiSune-6",
+    "name": "COLL AntiSune #6",
+    "group": "AntiSune",
+    "alg": "R' U' R U' R' U R' D' R U R' D R2",
+    "alts": [],
+    "setup": "R2 D' R U' R' D R U' R U R' U R",
+    "htm": 13,
+    "sig": "0U12U31U2U03",
+    "canon": "0U12U31U2U03"
+  },
+  {
+    "id": "COLL-L-1",
+    "name": "COLL L #1",
+    "group": "L",
+    "alg": "R U R' U R U' R' U R U' R' U R U2 R'",
+    "alts": [],
+    "setup": "R U2 R' U' R U R' U' R U R' U' R U' R'",
+    "htm": 15,
+    "sig": "U0332UU210U1",
+    "canon": "03UU321U2U10"
+  },
+  {
+    "id": "COLL-L-2",
+    "name": "COLL L #2",
+    "group": "L",
+    "alg": "R U2 R D R' U2 R D' R2",
+    "alts": [
+      "R' F' R U R' U' R' F R2 U' R' U2 R"
+    ],
+    "setup": "R2 D R' U2 R D' R' U2 R'",
+    "htm": 9,
+    "sig": "U032U3U1021U",
+    "canon": "03UU210U1U32"
+  },
+  {
+    "id": "COLL-L-3",
+    "name": "COLL L #3",
+    "group": "L",
+    "alg": "F R' F' r U R U' r'",
+    "alts": [],
+    "setup": "r U R' U' r' F R F'",
+    "htm": 8,
+    "sig": "U031U2U1032U",
+    "canon": "03UU102U3U21"
+  },
+  {
+    "id": "COLL-L-4",
+    "name": "COLL L #4",
+    "group": "L",
+    "alg": "R' U' R U R' F' R U R' U' R' F R2",
+    "alts": [],
+    "setup": "R2 F' R U R U' R' F R U' R' U R",
+    "htm": 13,
+    "sig": "U0310UU212U3",
+    "canon": "03UU101U2U32"
+  },
+  {
+    "id": "COLL-L-5",
+    "name": "COLL L #5",
+    "group": "L",
+    "alg": "R' U2 R' D' R U2 R' D R2",
+    "alts": [],
+    "setup": "R2 D' R U2 R' D R U2 R",
+    "htm": 9,
+    "sig": "0U1U2103UU32",
+    "canon": "03UU320U1U21"
+  },
+  {
+    "id": "COLL-L-6",
+    "name": "COLL L #6",
+    "group": "L",
+    "alg": "F' r U R' U' r' F R",
+    "alts": [],
+    "setup": "R' F' r U R U' r' F",
+    "htm": 8,
+    "sig": "03UU212U3U10",
+    "canon": "03UU212U3U10"
+  },
+  {
+    "id": "COLL-T-1",
+    "name": "COLL T #1",
+    "group": "T",
+    "alg": "R U2 R' U' R U' R2 U2 R U R' U R",
+    "alts": [],
+    "setup": "R' U' R U' R' U2 R2 U R' U R U2 R'",
+    "htm": 13,
+    "sig": "U03U321U210U",
+    "canon": "03UU32U210U1"
+  },
+  {
+    "id": "COLL-T-2",
+    "name": "COLL T #2",
+    "group": "T",
+    "alg": "R' U R U2 L' R' U R U' L",
+    "alts": [
+      "R' U' R' U' R U R' F' R U R' U' R' F R'"
+    ],
+    "setup": "L' U R' U' R L U2 R' U' R",
+    "htm": 10,
+    "sig": "U03U320U121U",
+    "canon": "03UU21U102U3"
+  },
+  {
+    "id": "COLL-T-3",
+    "name": "COLL T #3",
+    "group": "T",
+    "alg": "l' U' L U R U' r' F",
+    "alts": [],
+    "setup": "F' r U R' U' L' U l",
+    "htm": 8,
+    "sig": "03UU10U321U2",
+    "canon": "03UU10U321U2"
+  },
+  {
+    "id": "COLL-T-4",
+    "name": "COLL T #4",
+    "group": "T",
+    "alg": "F R U R' U' R U' R' U' R U R' F'",
+    "alts": [],
+    "setup": "F R U' R' U R U R' U R U' R' F'",
+    "htm": 13,
+    "sig": "0U103UU21U32",
+    "canon": "03UU21U320U1"
+  },
+  {
+    "id": "COLL-T-5",
+    "name": "COLL T #5",
+    "group": "T",
+    "alg": "R U R' U' R2 D R' U2 R D' R2 U R U' R'",
+    "alts": [],
+    "setup": "R U R' U' R2 D R' U2 R D' R2 U R U' R'",
+    "htm": 15,
+    "sig": "03UU10U212U3",
+    "canon": "03UU10U212U3"
+  },
+  {
+    "id": "COLL-T-6",
+    "name": "COLL T #6",
+    "group": "T",
+    "alg": "r U R' U' r' F R F'",
+    "alts": [],
+    "setup": "F R' F' r U R U' r'",
+    "htm": 8,
+    "sig": "U030U132UU21",
+    "canon": "03UU32U101U2"
+  },
+  {
+    "id": "COLL-U-1",
+    "name": "COLL U #1",
+    "group": "U",
+    "alg": "R U R' U R U2 R2 U' R U' R' U2 R",
+    "alts": [],
+    "setup": "R' U2 R U R' U R2 U2 R' U' R U' R'",
+    "htm": 13,
+    "sig": "03U2U3U21U10",
+    "canon": "03U2U3U21U10"
+  },
+  {
+    "id": "COLL-U-2",
+    "name": "COLL U #2",
+    "group": "U",
+    "alg": "R2 D R' U2 R D' R' U2 R'",
+    "alts": [],
+    "setup": "R U2 R D R' U2 R D' R2",
+    "htm": 9,
+    "sig": "03U1U2U32U10",
+    "canon": "03U1U2U32U10"
+  },
+  {
+    "id": "COLL-U-3",
+    "name": "COLL U #3",
+    "group": "U",
+    "alg": "R' F R U' R' U' R U R' F' R U R' U' R' F R F' R",
+    "alts": [
+      "r U R' U' r' F R2 U' R' U' R U2 R' U' F'"
+    ],
+    "setup": "R' F R' F' R U R U' R' F R U' R' U R U R' F' R",
+    "htm": 19,
+    "sig": "U03U3210U1U2",
+    "canon": "03U0U1U32U21"
+  },
+  {
+    "id": "COLL-U-4",
+    "name": "COLL U #4",
+    "group": "U",
+    "alg": "F R U' R' U R U R' U R U' R' F'",
+    "alts": [
+      "R' U2 R U R' U R' D' R U' R' D R U R"
+    ],
+    "setup": "F R U R' U' R U' R' U' R U R' F'",
+    "htm": 13,
+    "sig": "U03U1032U1U2",
+    "canon": "03U2U3U10U21"
+  },
+  {
+    "id": "COLL-U-5",
+    "name": "COLL U #5",
+    "group": "U",
+    "alg": "R2 D' R U2 R' D R U2 R",
+    "alts": [],
+    "setup": "R' U2 R' D' R U2 R' D R2",
+    "htm": 9,
+    "sig": "U03U2132U0U1",
+    "canon": "03U1U2U10U32"
+  },
+  {
+    "id": "COLL-U-6",
+    "name": "COLL U #6",
+    "group": "U",
+    "alg": "R2 D' R U R' D R U R U' R' U' R",
+    "alts": [],
+    "setup": "R' U R U R' U' R' D' R U' R' D R2",
+    "htm": 13,
+    "sig": "U03U1021U2U3",
+    "canon": "03U0U1U21U32"
+  },
+  {
+    "id": "COLL-Pi-1",
+    "name": "COLL Pi #1",
+    "group": "Pi",
+    "alg": "R U2 R2 U' R2 U' R2 U2 R",
+    "alts": [],
+    "setup": "R' U2 R2 U R2 U R2 U2 R'",
+    "htm": 9,
+    "sig": "03U32U1U20U1",
+    "canon": "03U2U31U210U"
+  },
+  {
+    "id": "COLL-Pi-2",
+    "name": "COLL Pi #2",
+    "group": "Pi",
+    "alg": "R' U' R U' R' U R U' R' U R' D' R U R' D R2",
+    "alts": [
+      "R' F2 R U2 R U2 R' F2 U' R U' R'"
+    ],
+    "setup": "R2 D' R U' R' D R U' R U R' U' R U R' U R",
+    "htm": 17,
+    "sig": "03U1U22U310U",
+    "canon": "03U1U22U310U"
+  },
+  {
+    "id": "COLL-Pi-3",
+    "name": "COLL Pi #3",
+    "group": "Pi",
+    "alg": "R U R' U F' R U2 R' U2 R' F R",
+    "alts": [
+      "L' U R U' L U' R' U' R U' R'"
+    ],
+    "setup": "R' F' R U2 R U2 R' F U' R U' R'",
+    "htm": 12,
+    "sig": "03U0U12U321U",
+    "canon": "03U0U12U321U"
+  },
+  {
+    "id": "COLL-Pi-4",
+    "name": "COLL Pi #4",
+    "group": "Pi",
+    "alg": "R U2 R' U' F' R U2 R' U' R U' R' F R U' R'",
+    "alts": [
+      "r' U' R U' R' U R U' R' U R' F R F' U r",
+      "R U2 R' U R' D' R U R' D R2 U' R' U R U' R'"
+    ],
+    "setup": "R U R' F' R U R' U R U2 R' F U R U2 R'",
+    "htm": 16,
+    "sig": "0U121U32U3U0",
+    "canon": "03U0U11U232U"
+  },
+  {
+    "id": "COLL-Pi-5",
+    "name": "COLL Pi #5",
+    "group": "Pi",
+    "alg": "R U R' U R U' R' U R U' R D R' U' R D' R2",
+    "alts": [
+      "R U2 R' U' R U R' U2 L' U R U' L R'",
+      "R U R' U F2 R U2 R' U2 R' F2 R"
+    ],
+    "setup": "R2 D R' U R D' R' U R' U' R U R' U' R U' R'",
+    "htm": 17,
+    "sig": "0U132U03U1U2",
+    "canon": "03U10U2U31U2"
+  },
+  {
+    "id": "COLL-Pi-6",
+    "name": "COLL Pi #6",
+    "group": "Pi",
+    "alg": "R' U' F' R U R' U' R' F R2 U2 R' U2 R",
+    "alts": [
+      "F U R U' R' U R U2 R' U' R U R' F'"
+    ],
+    "setup": "R' U2 R U2 R2 F' R U R U' R' F U R",
+    "htm": 14,
+    "sig": "03U21U0U12U3",
+    "canon": "03U21U0U12U3"
+  },
+  {
+    "id": "COLL-H-1",
+    "name": "COLL H #1",
+    "group": "H",
+    "alg": "R' U' R U' R' U R U' R' U2 R",
+    "alts": [
+      "R U R' U R U' R' U R U2 R'",
+      "R U2 R' U' R U R' U' R U' R'"
+    ],
+    "setup": "R' U2 R U R' U' R U R' U R",
+    "htm": 11,
+    "sig": "0U103U2U321U",
+    "canon": "03U2U321U0U1"
+  },
+  {
+    "id": "COLL-H-2",
+    "name": "COLL H #2",
+    "group": "H",
+    "alg": "F R U' R' U R U2 R' U' R U R' U' F'",
+    "alts": [],
+    "setup": "F U R U' R' U R U2 R' U' R U R' F'",
+    "htm": 14,
+    "sig": "0U103U1U232U",
+    "canon": "03U1U210U2U3"
+  },
+  {
+    "id": "COLL-H-3",
+    "name": "COLL H #3",
+    "group": "H",
+    "alg": "F R U R' U' R U R' U' R U R' U' F'",
+    "alts": [],
+    "setup": "F U R U' R' U R U' R' U R U' R' F'",
+    "htm": 14,
+    "sig": "03U0U121U2U3",
+    "canon": "03U0U121U2U3"
+  },
+  {
+    "id": "COLL-H-4",
+    "name": "COLL H #4",
+    "group": "H",
+    "alg": "R' F' R U2 R U2 R' F U' R U' R'",
+    "alts": [
+      "l U' R U R' l' U L F' L' U L F L'",
+      "R U R' U R U L' U R' U' L"
+    ],
+    "setup": "R U R' U F' R U2 R' U2 R' F R",
+    "htm": 12,
+    "sig": "0U132U1U203U",
+    "canon": "03U0U132U1U2"
+  }
+]

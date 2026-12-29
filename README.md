@@ -1,0 +1,219 @@
+# 🧊 RubikS — CFOP, ZBLS & ZBLL Studio
+
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-WebGL_3D-000000?style=flat-square&logo=threedotjs&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Verified Algs](https://img.shields.io/badge/Algorithms-992_Verified_100%25-10B981?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)
+
+**RubikS** là ứng dụng web cục bộ (local-first) dành cho người chơi Rubik 3×3 muốn **quét Rubik thật bằng Camera**, **nghiên cứu & nghiệm lời giải Speedcubing CFOP nâng cao** (tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**), đồng thời **luyện công thức với WCA Timer và bộ sinh Setup chuẩn cho từng case & combo thực chiến**.
+
+---
+
+## Mục lục
+
+- [Tính năng nổi bật](#tính-năng-nổi-bật)
+- [Kho 992 công thức xác thực 100%](#kho-992-công-thức-xác-thực-100)
+- [Hướng dẫn quét Camera 6 mặt chuẩn WCA](#hướng-dẫn-quét-camera-6-mặt-chuẩn-wca)
+- [Kiến trúc & Điểm nhấn kỹ thuật](#kiến-trúc--điểm-nhấn-kỹ-thuật)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Cài đặt & Chạy Local](#cài-đặt--chạy-local)
+- [Phím tắt nhanh](#phím-tắt-nhanh)
+- [Kiểm chứng & Benchmark](#kiểm-chứng--benchmark)
+- [Ghi nhận & Giấy phép](#ghi-nhận--giấy-phép)
+
+---
+
+## Tính năng nổi bật
+
+### 1. 📷 Quét Rubik bằng Camera (CIELAB 6-Center Auto Calibration)
+- Quét trực tiếp 6 mặt qua webcam với khung lưới 3×3 căn chỉnh và nút/phím tắt **Space** để chụp từng mặt.
+- **Tự cân bằng màu ánh sáng phòng (CIELAB)**: Lấy mẫu trung vị (median RGB) ở tâm mỗi ô để loại bỏ lóa đèn, dùng **6 ô tâm thực tế** làm mẫu màu chuẩn hóa trong không gian **CIE L\*a\*b\*** và tối ưu gán cân bằng đúng 9 ô/màu bằng thuật toán *margin-ordered assignment + 2-opt swap* — hạn chế tối đa nhầm Trắng/Vàng và Đỏ/Cam.
+- Chạm trực tiếp vào sơ đồ 2D để chỉnh tay sticker nếu bị chói sáng, xem trước **3D Three.js** thời gian thực, và **kiểm tra tính giải được vật lý** (đủ 9 ô/màu, hệ tâm thuận WCA, Corner Twist Parity, Edge Flip Parity, Permutation Parity).
+- Hỗ trợ bổ sung **Nhập / Random Scramble WCA** (tự động lật `z2` từ chuẩn WCA Trắng-trên sang đáy Trắng CFOP) và **Tô màu thủ công**.
+
+### 2. 🧠 Giải CFOP thực chiến + Tricks + ZBLS → ZBLL (~6 ms/solve)
+Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik** để so sánh số nước (HTM), số lần xoay cube và trick sử dụng:
+
+| Chế độ | Mô tả | Đặc trưng nổi bật |
+| :--- | :--- | :--- |
+| **CFOP 2-Look** | 2-Look OLL + 2-Look PLL | Mốc cơ bản (~75 HTM) để đối chiếu độ hiệu quả khi học nâng cao |
+| **CFOP Full** | Cross + 41 F2L + 57 OLL + 21 PLL | CFOP chuẩn giải đấu (~55.8 HTM) |
+| **CFOP + Tricks** | Full CFOP + kho trick thực chiến | **X-Cross**, **Keyhole**, **Back-Slot 0-Rotation**, **Winter Variation (OLL Skip)**, **Edge Control / Sledgehammer né Dot OLL** |
+| **CFOP + COLL** | ZBLS + 40 COLL + EPLL | Định hướng + hoán vị 4 góc tầng cuối → chỉ còn EPLL (`Ua/Ub/H/Z`) |
+| **ZBLS → ZBLL** | 302 ZBLS + 472 ZBLL (+21 PLL) | Hoàn thành slot cuối + lật 4 cạnh vàng → **giải trọn tầng cuối trong 1 Look duy nhất (~50.3 HTM)** |
+
+- **Cross / Color Neutral**: Chọn giải đáy **Trắng**, **Vàng**, **Dual CN (Trắng/Vàng)** hoặc **Full Color Neutral (6 màu)** kèm bảng so sánh số nước Cross/X-Cross từng màu.
+- **Trình phát 3D từng nước đi**: Play/Pause, tiến/lùi từng move, chỉnh tốc độ, góc nhìn nhanh (`CFOP / Đỉnh U / Đáy D / Sau`), bấm trực tiếp bất kỳ nước nào để nhảy tới đúng trạng thái đó.
+- **Phân tích để nghiệm & học**: Mỗi bước hiển thị sơ đồ 2D, tô màu trigger (**Sexy Move**, **Sledgehammer**, **Sune**, **Wide**, **M-Slice**, **Rotation**), giải thích lý do chọn trick, danh sách **cách giải thay thế để so sánh**, và nút bấm đưa thẳng các case vừa gặp vào **Timer luyện tập**.
+
+### 3. 📚 Thư viện 992 Công thức & Trình xem Setup chuẩn
+- Đầy đủ 8 bộ công thức **F2L, OLL, PLL, COLL, WV, VHLS, ZBLS, ZBLL** với bộ lọc theo nhóm hình, tìm kiếm theo tên/ký hiệu move, đánh dấu yêu thích ★ và tiến độ thành thạo (`Chưa học / Đang tập / Thành thạo`).
+- Mỗi case hiển thị:
+  - **Công thức Setup chuẩn từ cục đã giải** (kèm nút **+AUF** ngẫu nhiên để tập nhận diện mọi góc).
+  - **Chu kỳ lặp tự hồi (Cycle Order)**: Cho biết lặp bao nhiêu lần từ cục đã giải sẽ tự quay về cục đã giải để drill tay liên tục không cần setup lại.
+  - **Mô phỏng 3D + Sơ đồ 2D** (PLL có mũi tên hoán vị góc/cạnh tính chính xác từ trạng thái; OLL tô nổi mặt vàng; F2L/ZBLS dựng hình isometric 3 mặt).
+  - **Nhiều biến thể Pro** (2H tốc độ, 0-rotation, M-slice / RU, bấm để xem chạy 3D từng biến thể) + ghi chú cá nhân.
+
+### 4. ⏱️ Luyện tập (WCA Timer) & Trình tạo Combo Thao tác
+- **WCA Spacebar Timer**: Giữ phím `Space` (chuyển xanh sẵn sàng) → thả để chạy → bấm phím bất kỳ để dừng; thống kê **Best, Ao5, Ao12** và chế độ **Ưu tiên case yếu / chậm (Spaced Repetition)** hoặc luyện đúng các case từ lần giải thực tế vừa lưu.
+- **Trình tạo Combo 1-Setup thực chiến**: Tự động ghép và rút gọn **1 chuỗi Setup duy nhất từ cục đã giải** cho các giáo án:
+  - `Combo F2L → OLL → PLL` (luyện chuyển nhịp Last Slot tới khi hoàn tất)
+  - `Combo ZBLS → ZBLL` (luyện nhận diện EO slot cuối → 1-Look ZBLL không khựng)
+  - `Combo OLL → PLL` (luyện Lookahead tầng cuối)
+  - Có nút copy trọn bộ giáo án (5–20 bài) và mô phỏng chạy 3D toàn bộ combo.
+- **10 bài tập Lặp tự hồi (Fingertrick Loops)**: Sexy ×6, Left Sexy ×6, Sledgehammer ×6, Back-Slot F2L Flow, Sune + Anti-Sune, T-Perm ×2, Jb-Perm ×2, M-Slice Ua ×3, H-Perm ×2, ZBLL 2-Gen ×3.
+
+### 5. 📓 Nhật ký Giải thực tế & Tiến độ
+- Lưu cục bộ (`localStorage`) lịch sử các lần giải, tự động thống kê **Top case xuất hiện nhiều nhất trong thực chiến**, hiển thị thanh tiến độ thành thạo của cả 8 tập công thức, và cho phép mở lại 3D hoặc tạo bài tập ngay từ bất kỳ lần giải cũ nào.
+
+---
+
+## Kho 992 công thức xác thực 100%
+
+Toàn bộ cơ sở dữ liệu trong [`src/data/`](src/data/) được biên dịch và kiểm chứng tự động bằng [`scripts/build_alg_db.ts`](scripts/build_alg_db.ts) thông qua Cube Engine 3D:
+
+| Bộ công thức | Số case xác thực | Độ phủ không gian trạng thái | Ghi chú |
+| :--- | :---: | :---: | :--- |
+| **F2L** | **41 / 41** | 149 / 149 trạng thái U+FR (100%) | Kèm nhiều biến thể 0-rot, Back-slot, Sledge |
+| **OLL** | **57 / 57** | 100% (14 nhóm hình CubeSkills) | Có gắn nhãn 2-Look OLL |
+| **PLL** | **21 / 21** | 100% (EPLL, CPLL, Adj, G-Perms, Diag) | Kèm mũi tên hoán vị & mẹo nhận diện |
+| **COLL** | **40 / 40** | 100% (T, U, L, H, Pi, S, AS) | Giải 4 góc khi đã có Chữ Thập Vàng |
+| **Winter Variation (WV)** | **27 / 27** | 100% (FR Last Slot) | Nhét F2L-4 bỏ qua hoàn toàn OLL |
+| **VHLS** | **32 / 32** | 100% (4 nhóm cơ bản) | Tập con ZBLS dễ học nhất |
+| **ZBLS** | **302 / 302** | 1,192 / 1,192 trạng thái U+FR+EO (100%) | Đảm bảo 4/4 cạnh vàng đúng sau F2L-4 |
+| **ZBLL** | **472 / 472** (+21 PLL = **493**) | 100% (T:72, U:72, L:72, H:40, Pi:72, S:72, AS:72) | Tổng hợp đa biến thể từ Jabari/Justin/Tao, Juliette & AlgDB |
+| **Tổng cộng** | **992 case** | **100% đã kiểm chứng toán học** | 0 lỗi cú pháp, 0 công thức sai |
+
+---
+
+## Hướng dẫn quét Camera 6 mặt chuẩn WCA
+
+Ứng dụng dùng hệ tọa độ CFOP chuẩn (đáy **Trắng `D`**, đỉnh **Vàng `U`**, trước **Xanh lá `F`** — tương đương lật `z2` từ chuẩn WCA `U=Trắng, F=Xanh lá, R=Đỏ`):
+
+| Bước | Mặt | Tâm hướng vào Camera | Tâm giữ ở phía TRÊN | Thao tác xoay từ bước trước |
+| :---: | :---: | :---: | :---: | :--- |
+| 1 | **F** | 🟩 Xanh lá | 🟨 Vàng | Bắt đầu với mặt Xanh lá trước cam |
+| 2 | **R** | 🟧 Cam | 🟨 Vàng | Xoay Rubik sang trái 90° (`y`) |
+| 3 | **B** | 🟦 Xanh dương | 🟨 Vàng | Tiếp tục xoay sang trái 90° (`y`) |
+| 4 | **L** | 🟥 Đỏ | 🟨 Vàng | Tiếp tục xoay sang trái 90° (`y`) |
+| 5 | **U** | 🟨 Vàng | 🟦 Xanh dương | Quay lại mặt Xanh lá rồi cúi mặt Vàng xuống (`x'`) |
+| 6 | **D** | ⬜ Trắng | 🟩 Xanh lá | Từ mặt Xanh lá ngửa mặt Trắng lên (`x`) |
+
+> **Mẹo:** Quét đủ cả 6 mặt để thuật toán **CIELAB 6 tâm** tự động hiệu chỉnh màu ánh sáng phòng, sau đó chỉ cần chạm nhẹ lên sơ đồ 2D nếu có 1–2 ô bị chói đèn.
+
+---
+
+## Kiến trúc & Điểm nhấn kỹ thuật
+
+1. **Cube Engine dựng từ hình học 3D ([`src/cube/cubeState.ts`](src/cube/cubeState.ts))**
+   - Mọi bảng hoán vị 54 sticker của đủ 18 nhóm nước đi (`U D R L F B`, wide `u d r l f b / Rw...`, slice `M E S`, rotation `x y z`) đều được sinh tự động từ ma trận xoay số nguyên 3D chính xác quanh trục $(X, Y, Z)$, loại bỏ hoàn toàn nguy cơ sai chỉ số thủ công.
+   - Hỗ trợ đầy đủ phép nghịch đảo (`invertAlg`), tối giản nước thừa (`simplifyAlg`), phản xạ trái-phải (`mirrorAlgLR`), phản xạ trước-sau (`mirrorAlgFB` cho Back-Slot F2L), liên hợp quanh trục Y (`conjugateAlgY`) và tính chu kỳ lặp (`getAlgOrder`).
+2. **Optimal Cross & X-Cross IDA\* với 2-Edge / 1-Pair PDB ([`src/solver/crossSolver.ts`](src/solver/crossSolver.ts))**
+   - Tự động sinh bảng chuyển trạng thái cạnh/góc từ Cube Engine và dựng 2 bảng Pattern Database cặp cạnh (`576` trạng thái) + 4 bảng PDB cặp F2L (`576` trạng thái) trong `< 2 ms`.
+   - Tìm **Cross tối ưu** (0–8 nước) trong ~2–4 ms và tự tìm **X-Cross** (giải đồng thời Cross + 1 cặp F2L) chỉ trong ~5–15 ms.
+3. **Chữ ký trạng thái bất biến Post-AUF ([`src/cube/signatures.ts`](src/cube/signatures.ts))**
+   - Chuẩn hóa vòng màu `{F → R → B → L}` trên tầng U giúp tra cứu **OLL, PLL, COLL, ZBLL** và **F2L / ZBLS / WV** ở độ phức tạp $O(1)$ bất kể màu đáy (Color Neutral) hay góc AUF cuối.
+
+---
+
+## Cấu trúc thư mục
+
+```text
+RubikS/
+├── scripts/
+│   └── build_alg_db.ts         # Script biên dịch & xác thực toán học 992 công thức
+├── src/
+│   ├── cube/
+│   │   ├── types.ts            # Hệ màu WCA/CFOP & kiểu dữ liệu lõi
+│   │   ├── cubeState.ts        # Cube Engine 3D, parser, mirror, simplify, scramble
+│   │   ├── validator.ts        # Kiểm tra 9 ô/màu, hệ tâm WCA & 3 định luật parity
+│   │   ├── signatures.ts       # Chữ ký chuẩn hóa O(1) cho F2L/ZBLS/WV/OLL/COLL/PLL/ZBLL
+│   │   └── triggers.ts         # Phân tích trigger & gợi ý fingertrick
+│   ├── data/
+│   │   ├── algDb.ts            # Index tra cứu O(1) & 10 bài tập Fingertrick Loop
+│   │   └── *.json              # f2l, oll, pll, coll, wv, vhls, zbls, zbll (đã xác thực)
+│   ├── scanner/
+│   │   └── colorClassifier.ts  # Chuyển đổi CIE L*a*b* & tối ưu gán 54 ô từ 6 tâm
+│   ├── solver/
+│   │   ├── crossSolver.ts      # IDA* Optimal Cross & X-Cross Solver
+│   │   ├── f2lSolver.ts        # F2L Tricks (Keyhole, Back-Slot, WV, Edge Control, ZBLS)
+│   │   ├── llSolver.ts         # 2-Look / Full OLL+PLL / COLL+EPLL / 1-Look ZBLL
+│   │   └── cfopSolver.ts       # Bộ điều phối giải, so sánh CN & tổng hợp điểm tối ưu
+│   ├── components/
+│   │   ├── CameraScanner.tsx   # Giao diện quét cam 6 mặt, nhập scramble, tô màu thủ công
+│   │   ├── SolveAnalyzer.tsx   # Trình phát 3D & thẻ phân tích từng bước
+│   │   ├── AlgLibrary.tsx      # Thư viện 992 case & trình kiểm tra Setup/3D
+│   │   ├── TrainerStudio.tsx   # WCA Timer, Combo 1-Setup Generator & Loop Drills
+│   │   ├── SolveNotebook.tsx   # Nhật ký lịch sử giải & thống kê tiến độ
+│   │   ├── Cube3D.tsx          # Renderer 3D Three.js xoay mượt từng lớp
+│   │   ├── CaseDiagrams.tsx    # Sơ đồ SVG OLL, PLL (có mũi tên), ZBLL, F2L & 2D Net
+│   │   └── TriggerDisplay.tsx  # Tô màu trực quan các cụm trigger
+│   ├── store/
+│   │   └── progressStore.ts    # Lưu trữ localStorage (nhật ký, bookmark, mastery, stats)
+│   ├── App.tsx
+│   └── main.tsx
+├── index.html
+├── package.json
+└── vite.config.ts
+```
+
+---
+
+## Cài đặt & Chạy Local
+
+**Yêu cầu:** Node.js >= 18 và npm.
+
+```bash
+# 1. Clone dự án
+git clone https://github.com/NDPT-LA/RubikS.git
+cd RubikS
+
+# 2. Cài đặt dependencies
+npm install
+
+# 3. Chạy môi trường phát triển (mở http://localhost:5173)
+npm run dev
+```
+
+Build bản production:
+
+```bash
+npm run build
+npm run preview
+```
+
+> **Lưu ý về Camera:** Trình duyệt cho phép truy cập webcam (`getUserMedia`) trên `http://localhost` hoặc HTTPS. Khi chạy lần đầu, hãy nhấn **Cho phép (Allow)** quyền truy cập Camera.
+
+---
+
+## Phím tắt nhanh
+
+| Màn hình | Phím tắt | Tác dụng |
+| :--- | :---: | :--- |
+| **Quét Camera** | `Space` hoặc `Enter` | Chụp mặt Rubik hiện tại và tự chuyển mặt kế tiếp |
+| **WCA Drill Timer** | Giữ `Space` → Thả | Sẵn sàng (đèn xanh) và bắt đầu bấm giờ |
+| **WCA Drill Timer** | Phím bất kỳ (khi đang chạy) | Dừng đồng hồ, lưu thành tích & sinh case tiếp theo |
+
+---
+
+## Kiểm chứng & Benchmark
+
+Kết quả stress-test tự động trên 200 lần giải ngẫu nhiên (40 scramble WCA × 5 phương pháp, kiểm tra độc lập bằng cách chạy lại `fullAlg` lên trạng thái ban đầu và xác nhận `isSolved() === true`):
+
+| Phương pháp | Tỉ lệ giải đúng | Số nước trung bình | Thời gian giải TB |
+| :--- | :---: | :---: | :---: |
+| **CFOP 2-Look** | 40 / 40 (100%) | 75.0 HTM | 1.9 ms |
+| **CFOP Full** | 40 / 40 (100%) | 55.8 HTM | 6.2 ms |
+| **CFOP + Tricks** | 40 / 40 (100%) | 55.7 HTM | 6.5 ms |
+| **CFOP + COLL** | 40 / 40 (100%) | 56.5 HTM | 5.9 ms |
+| **ZBLS → ZBLL** | 40 / 40 (100%) | **50.3 HTM** | 6.0 ms |
+
+---
+
+## Ghi nhận & Giấy phép
+
+- Dự án phát hành theo giấy phép **MIT** (xem tệp [`LICENSE`](LICENSE)).
+- Các tập công thức speedcubing (F2L, OLL, PLL, COLL, WVLS, VHLS, ZBLS, ZBLL) được tổng hợp, làm sạch và kiểm chứng toán học 100% từ nguồn mở MIT của [tao-yu/Alg-Trainer](https://github.com/tao-yu/Alg-Trainer).
