@@ -139,8 +139,8 @@ export const AI_OPPONENTS: AIOpponentProfile[] = [
   },
   {
     id: 'asian_yiheng',
-    tierLabel: '👑 Độ Khó Châu Á',
-    name: 'BOSS Zero-Regrip (CFOP God)',
+    tierLabel: '👑 Difficulty: Asian',
+    name: 'Zero-Regrip (CFOP God)',
     subtitle: 'Full CN · 0-Rot CFOP · 13.5+ TPS · ~4.2s',
     avatarEmoji: '🐉',
     targetRange: '3.6s – 4.7s',
@@ -165,8 +165,8 @@ export const AI_OPPONENTS: AIOpponentProfile[] = [
   },
   {
     id: 'asian_xuanyi',
-    tierLabel: '👑 Độ Khó Châu Á',
-    name: 'BOSS ZB Prodigy (1-Look LL)',
+    tierLabel: '👑 Difficulty: Asian',
+    name: 'ZB Prodigy (1-Look LL)',
     subtitle: 'Full CN · X-Cross · 302 ZBLS + 493 ZBLL · ~4.0s',
     avatarEmoji: '⚡',
     targetRange: '3.3s – 4.5s',

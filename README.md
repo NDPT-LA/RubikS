@@ -4,7 +4,7 @@
 
 **3×3 Rubik's Cube Camera Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · Pro Stars Fingertricks & WCA AI Battle Arena.**
 
-Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB từ 6 tâm), giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Tân Binh (~32s) đến 👑 Độ Khó Châu Á (~4.0s)**!
+Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB từ 6 tâm), giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Easy (~32s) đến 👑 Difficulty: Asian (~4.0s)**!
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B.svg)](LICENSE)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -52,18 +52,18 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
       <p align="center"><sub><b>Sao &amp; Fingertricks Pro</b> — 19 công thức meta hiện đại (RUD V/G-Perm, RUS S-Slice U-Perm, Wide <code>f R f'</code>, ZBLL WR) kèm hướng dẫn từng ngón tay &amp; 3D Lab.</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI Bo5 Chung kết với BOSS Zero-Regrip" width="100%">
-      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Bảng đấu 5 lượt chuẩn giải, 6 đối thủ AI từ Tân Binh (~32s) đến Trùm Cuối Độ Khó Châu Á (~4.0s).</sub></p>
+      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI Bo5 Chung kết Difficulty: Asian" width="100%">
+      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Bảng đấu 5 lượt chuẩn giải, 6 đối thủ AI từ Easy (~32s) đến <b>👑 Difficulty: Asian (~4.0s)</b>.</sub></p>
     </td>
   </tr>
 </table>
 
 ---
 
-## 👑 Đấu Trường AI · Độ Khó Châu Á (WCA Bo3 · Bo5 · Ao5)
+## 👑 Difficulty: Asian — Đấu Trường AI (WCA Bo3 · Bo5 · Ao5)
 
 <div align="center">
-  <img src="docs/images/banner-asian-boss.png" alt="RubikS — Độ Khó Châu Á: Asian Boss Arena (BOSS Zero-Regrip vs BOSS ZB Prodigy)" width="100%">
+  <img src="docs/images/banner-asian-boss.png" alt="RubikS — Difficulty: Asian (Hard Mode: Asian — Zero-Regrip vs ZB Prodigy)" width="100%">
 </div>
 
 <br/>
@@ -145,8 +145,8 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 | **⚡ Trung Bình** | Cuber Phong Trào | Cross Trắng + 41 F2L + Full OLL/PLL nhịp vừa (~58 HTM · 3.5 TPS) | **~16.4s** |
 | **🔥 Khó** | Cao Thủ Giải Đấu | Dual CN (Trắng/Vàng) + Back-Slot 0-Rot + Full OLL/PLL (~56 HTM · 5.5 TPS) | **~10.2s** |
 | **💀 Rất Khó** | Đại Kiện Tướng Efficiency | Full CN 6 màu + X-Cross + Keyhole + Winter Variation + Edge Control (~53 HTM · 8.2 TPS) | **~6.5s** |
-| **👑 Độ Khó Châu Á** | **BOSS Zero-Regrip (CFOP God)** | Full CN + X-Cross + CFOP Zero-Regrip siêu tốc (~51.6 HTM · **12–14 TPS**) | **~4.2s** |
-| **👑 Độ Khó Châu Á** | **BOSS ZB Prodigy (1-Look LL)** | Full CN + X-Cross + Keyhole + **302 ZBLS + 493 1-Look ZBLL** (~46.8 HTM · **11.5–13.5 TPS**) | **~4.0s** |
+| **👑 Difficulty: Asian** | **Zero-Regrip (CFOP God)** | Full CN + X-Cross + CFOP Zero-Regrip siêu tốc (~51.6 HTM · **12–14 TPS**) | **~4.2s** |
+| **👑 Difficulty: Asian** | **ZB Prodigy (1-Look LL)** | Full CN + X-Cross + Keyhole + **302 ZBLS + 493 1-Look ZBLL** (~46.8 HTM · **11.5–13.5 TPS**) | **~4.0s** |
 
 - Ngay sau mỗi lượt, lời giải đầy đủ từng bước + trick của AI được mở khóa để bạn bấm **"Nghiệm lời giải 3D của AI"** và học trực tiếp từ chính ván vừa đấu!
 
