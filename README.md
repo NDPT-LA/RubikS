@@ -63,7 +63,7 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 ## 👑 Difficulty: Asian — Đấu Trường AI (WCA Bo3 · Bo5 · Ao5)
 
 <div align="center">
-  <img src="docs/images/banner-asian-boss.png" alt="RubikS — Difficulty: Asian (Hard Mode: Asian — Zero-Regrip vs ZB Prodigy)" width="100%">
+  <img src="docs/images/banner-difficulty-asian.png" alt="RubikS — Difficulty: Asian (Hard Mode: Asian — Zero-Regrip vs ZB Prodigy)" width="100%">
 </div>
 
 <br/>
