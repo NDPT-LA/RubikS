@@ -2,9 +2,9 @@
 
 # RUBIKS
 
-**A local-first 3×3 Rubik's Cube Camera Scanner, Pro CFOP + ZBLS/ZBLL Solver & Algorithm Setup Trainer.**
+**3×3 Rubik's Cube Camera Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · Pro Stars Fingertricks & WCA AI Battle Arena.**
 
-Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB từ 6 tâm), giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, và luyện **992 công thức đã xác thực toán học 100%** với **WCA Spacebar Timer + trình tạo Combo 1-Setup**.
+Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB từ 6 tâm), giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Tân Binh (~32s) đến 👑 Độ Khó Châu Á (~4.0s)**!
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B.svg)](LICENSE)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -13,8 +13,9 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 ![Three.js](https://img.shields.io/badge/Three.js-WebGL_3D-000000?logo=threedotjs&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Verified Algs](https://img.shields.io/badge/Algorithms-992_Verified_100%25-10B981)
+![AI Arena](https://img.shields.io/badge/AI_Battle-Bo3%20%7C%20Bo5%20%7C%20WCA_Ao5-F43F5E)
 
-[Previews](#previews) · [Tính năng](#tính-năng-nổi-bật) · [Kho 992 công thức](#kho-992-công-thức-xác-thực-100) · [Hướng dẫn quét Cam](#hướng-dẫn-quét-camera-6-mặt-chuẩn-wca) · [Cài đặt](#cài-đặt--chạy-local) · [Benchmark](#kiểm-chứng--benchmark)
+[Previews](#previews) · [Tính năng](#tính-năng-nổi-bật) · [Sao & Fingertricks](#5--sao--fingertricks-pro-yiheng-wang--xuanyi-geng--tymon--max-park--ruihang-xu) · [⚔️ Đấu AI (Bo3/Bo5/Ao5)](#6--đấu-giải-rubik-vs-ai--chuẩn-wca-bo3--bo5--wca-ao5) · [Kho 992 công thức](#kho-992-công-thức-xác-thực-100) · [Cài đặt](#cài-đặt--chạy-local)
 
 <img src="docs/images/hero.png" alt="RubikS — CFOP, ZBLS & ZBLL Studio" width="100%">
 
@@ -173,7 +174,7 @@ Toàn bộ cơ sở dữ liệu trong [`src/data/`](src/data/) được biên d�
 
 ```text
 RubikS/
-├── docs/images/                # Hero banner 3D & 4 ảnh preview giao diện
+├── docs/images/                # Hero banner 3D & 6 ảnh preview giao diện thực tế
 ├── scripts/
 │   └── build_alg_db.ts         # Script biên dịch & xác thực toán học 992 công thức
 ├── src/
@@ -201,7 +202,7 @@ RubikS/
 │   │   ├── AlgLibrary.tsx      # Thư viện 992 case & trình kiểm tra Setup/3D
 │   │   ├── TrainerStudio.tsx   # WCA Timer, Combo 1-Setup Generator & Loop Drills
 │   │   ├── ProStarsStudio.tsx  # Studio công thức Sao, WR 3D Replay & 8 Fingertricks
-│   │   ├── AIBattleArena.tsx   # Đấu Trường AI thời gian thực 3D (Bo1/Bo3/Bo5 + Inspection)
+│   │   ├── AIBattleArena.tsx   # Đấu giải vs AI 3D (Bo3 / Bo5 / WCA Ao5 + Inspection 15s + +2s/DNF)
 │   │   ├── SolveNotebook.tsx   # Nhật ký lịch sử giải & thống kê tiến độ
 │   │   ├── Cube3D.tsx          # Renderer 3D Three.js xoay mượt từng lớp
 │   │   ├── CaseDiagrams.tsx    # Sơ đồ SVG OLL, PLL (có mũi tên), ZBLL, F2L & 2D Net
@@ -251,6 +252,9 @@ npm run preview
 | **Quét Camera** | `Space` hoặc `Enter` | Chụp mặt Rubik hiện tại và tự chuyển mặt kế tiếp |
 | **WCA Drill Timer** | Giữ `Space` → Thả | Sẵn sàng (đèn xanh) và bắt đầu bấm giờ |
 | **WCA Drill Timer** | Phím bất kỳ (khi đang chạy) | Dừng đồng hồ, lưu thành tích & sinh case tiếp theo |
+| **⚔️ Đấu Giải vs AI** | `Space` (lần 1) | Bắt đầu **15s Inspection WCA** (cảnh báo 8s / 12s, quá 15s phạt +2s) |
+| **⚔️ Đấu Giải vs AI** | Giữ `Space` → Thả | Xuất phát đua thời gian thực cùng AI trên cùng 1 scramble |
+| **⚔️ Đấu Giải vs AI** | Phím bất kỳ → `Space` | Dừng đồng hồ, xem lời giải của AI & chuyển sang lượt kế tiếp |
 
 ---
 
@@ -272,3 +276,4 @@ Kết quả stress-test tự động trên 200 lần giải ngẫu nhiên (40 sc
 
 - Dự án phát hành theo giấy phép **MIT** (xem tệp [`LICENSE`](LICENSE)).
 - Các tập công thức speedcubing (F2L, OLL, PLL, COLL, WVLS, VHLS, ZBLS, ZBLL) được tổng hợp, làm sạch và kiểm chứng toán học 100% từ nguồn mở MIT của [tao-yu/Alg-Trainer](https://github.com/tao-yu/Alg-Trainer).
+- Tư liệu tái hiện 5 lời giải kỷ lục thi đấu chính thức (WR/ER) tham khảo từ cơ sở dữ liệu cộng đồng [reco.nz](https://reco.nz) và đã kiểm chứng giải đúng 100% qua Cube Engine.
