@@ -5,23 +5,38 @@ import {
   CameraOff,
   CheckCircle2,
   FlipHorizontal2,
+  Focus,
   Paintbrush,
+  RefreshCw,
   RotateCcw,
+  ScanLine,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
+  Volume2,
+  VolumeX,
   Wand2,
+  Zap,
 } from 'lucide-react';
 import { CubeState, generateScramble } from '../cube/cubeState';
-import { CFOP_DEFAULT_CENTERS, COLORS } from '../cube/types';
+import { CFOP_DEFAULT_CENTERS, COLORS, FACE_NAMES } from '../cube/types';
 import type { ColorCode, FaceName } from '../cube/types';
 import { validateCubeState } from '../cube/validator';
 import {
-  classifyAll54Balanced,
+  autoDeduceOrientationAndRepair,
+  classifyAll54WithConfidence,
   classifyLiveRGB,
+  inferFaceFromCenterRGB,
   rgbToLab,
-  sample3x3FromCanvas,
 } from '../scanner/colorClassifier';
 import type { LAB, RGB } from '../scanner/colorClassifier';
+import {
+  detectCubeFaceROI,
+  maxFrameLabDelta,
+  playShutterBeep,
+  sample3x3Clean,
+} from '../scanner/cvDetector';
+import type { DetectedROI } from '../scanner/cvDetector';
 import { Cube3D } from './Cube3D';
 import { CubeNet2D } from './CaseDiagrams';
 
@@ -29,86 +44,8 @@ interface CameraScannerProps {
   onCubeReady: (cube: CubeState, sourceLabel: string) => void;
 }
 
-interface ScanStepDef {
-  face: FaceName;
-  centerColor: ColorCode;
-  topColor: ColorCode;
-  bottomColor: ColorCode;
-  camLeftColor: ColorCode;  // Color on camera's left (col 0 of true face)
-  camRightColor: ColorCode; // Color on camera's right (col 2 of true face)
-  title: string;
-  instruction: string;
-  turnCue: string;
-}
-
-const SCAN_SEQUENCE: ScanStepDef[] = [
-  {
-    face: 'F',
-    centerColor: CFOP_DEFAULT_CENTERS.F, // G
-    topColor: CFOP_DEFAULT_CENTERS.U,    // Y
-    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
-    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
-    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
-    title: '1. Mặt Trước (F · Xanh lá)',
-    instruction: 'Đưa tâm XANH LÁ hướng thẳng vào camera · giữ tâm VÀNG ở phía TRÊN',
-    turnCue: 'Bắt đầu: đưa mặt tâm XANH LÁ thẳng vào khung lưới 3×3',
-  },
-  {
-    face: 'R',
-    centerColor: CFOP_DEFAULT_CENTERS.R, // O
-    topColor: CFOP_DEFAULT_CENTERS.U,    // Y
-    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
-    camLeftColor: CFOP_DEFAULT_CENTERS.F,  // G
-    camRightColor: CFOP_DEFAULT_CENTERS.B, // B
-    title: '2. Mặt Phải (R · Cam)',
-    instruction: 'Từ mặt Xanh lá xoay ngang đưa mặt CAM hướng vào camera · giữ VÀNG ở TRÊN',
-    turnCue: '↺ Từ F (Xanh lá): xoay ngang 90° đưa mặt tâm CAM vào cam (Vàng vẫn ở trên)',
-  },
-  {
-    face: 'B',
-    centerColor: CFOP_DEFAULT_CENTERS.B, // B
-    topColor: CFOP_DEFAULT_CENTERS.U,    // Y
-    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
-    camLeftColor: CFOP_DEFAULT_CENTERS.R,  // O
-    camRightColor: CFOP_DEFAULT_CENTERS.L, // R
-    title: '3. Mặt Sau (B · Xanh dương)',
-    instruction: 'Tiếp tục xoay ngang cùng chiều 90° (tâm XANH DƯƠNG vào cam) · giữ VÀNG ở TRÊN',
-    turnCue: '↺ Từ R (Cam): xoay ngang tiếp 90° đưa mặt tâm XANH DƯƠNG vào cam',
-  },
-  {
-    face: 'L',
-    centerColor: CFOP_DEFAULT_CENTERS.L, // R
-    topColor: CFOP_DEFAULT_CENTERS.U,    // Y
-    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
-    camLeftColor: CFOP_DEFAULT_CENTERS.B,  // B
-    camRightColor: CFOP_DEFAULT_CENTERS.F, // G
-    title: '4. Mặt Trái (L · Đỏ)',
-    instruction: 'Tiếp tục xoay ngang cùng chiều 90° (tâm ĐỎ vào cam) · giữ VÀNG ở TRÊN',
-    turnCue: '↺ Từ B (Xanh dương): xoay ngang tiếp 90° đưa mặt tâm ĐỎ vào cam',
-  },
-  {
-    face: 'U',
-    centerColor: CFOP_DEFAULT_CENTERS.U, // Y
-    topColor: CFOP_DEFAULT_CENTERS.B,    // B
-    bottomColor: CFOP_DEFAULT_CENTERS.F, // G
-    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
-    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
-    title: '5. Mặt Đỉnh (U · Vàng)',
-    instruction: 'Quay lại mặt Xanh lá rồi cúi mặt VÀNG vào cam · XANH DƯƠNG ở TRÊN, Xanh lá ở DƯỚI',
-    turnCue: '⬇ Từ F (Xanh lá): cúi mặt VÀNG xuống vào cam (Xanh dương ở trên · Xanh lá ở dưới)',
-  },
-  {
-    face: 'D',
-    centerColor: CFOP_DEFAULT_CENTERS.D, // W
-    topColor: CFOP_DEFAULT_CENTERS.F,    // G
-    bottomColor: CFOP_DEFAULT_CENTERS.B, // B
-    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
-    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
-    title: '6. Mặt Đáy (D · Trắng)',
-    instruction: 'Từ mặt Xanh lá ngửa mặt TRẮNG vào cam · XANH LÁ ở TRÊN, Xanh dương ở DƯỚI',
-    turnCue: '⬆ Từ F (Xanh lá): ngửa mặt TRẮNG lên vào cam (Xanh lá ở trên · Xanh dương ở dưới)',
-  },
-];
+const FACE_ORDER_DISPLAY: FaceName[] = ['F', 'R', 'B', 'L', 'U', 'D'];
+const COLOR_CYCLE: ColorCode[] = ['W', 'Y', 'G', 'B', 'R', 'O'];
 
 type InputTab = 'camera' | 'scramble' | 'manual';
 
@@ -117,34 +54,70 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const [stickers, setStickers] = useState<ColorCode[]>(() => CubeState.solvedCFOP().stickers);
   const [selectedPaint, setSelectedPaint] = useState<ColorCode>('W');
 
-  // Camera state
+  // Camera & CV refs
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const hiddenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fullCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const prevRoiRef = useRef<DetectedROI | null>(null);
+  const prevRgbRef = useRef<RGB[]>([]);
+  const stableFramesRef = useRef<number>(0);
+  const cooldownUntilRef = useRef<number>(0);
+  const frameCounterRef = useRef<number>(0);
+
+  // Scanner settings
   const [camActive, setCamActive] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
   const [mirrorView, setMirrorView] = useState(true);
-  const [scanIdx, setScanIdx] = useState(0);
-  const [capturedFaces, setCapturedFaces] = useState<Partial<Record<FaceName, RGB[]>>>({});
+  const [cvAutoTrack, setCvAutoTrack] = useState(true);
+  const [autoCapture, setAutoCapture] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [gridScalePct, setGridScalePct] = useState(52); // 34..72% when fixed reticle
+
+  // Free-order center inference OR manually locked face (for re-scanning a specific face!)
+  const [lockedFace, setLockedFace] = useState<FaceName | null>(null);
+  const [detectedFace, setDetectedFace] = useState<FaceName>('F');
+  const [roiOverlay, setRoiOverlay] = useState<{
+    leftPct: number;
+    topPct: number;
+    widthPct: number;
+    heightPct: number;
+    tracked: boolean;
+    confidence: number;
+  }>({ leftPct: 24, topPct: 16, widthPct: 52, heightPct: 68, tracked: false, confidence: 0 });
+
+  // Live sampling & capture progress
   const [livePreview, setLivePreview] = useState<ColorCode[]>(Array(9).fill('G'));
   const [liveRgb, setLiveRgb] = useState<RGB[]>([]);
-  const [autoCalibrated, setAutoCalibrated] = useState(false);
+  const [stabilityPct, setStabilityPct] = useState(0); // 0..100% hold-still progress
+  const [flashSuccess, setFlashSuccess] = useState(false);
+  const [cooldownActive, setCooldownActive] = useState(false);
+  const [capturedFaces, setCapturedFaces] = useState<Partial<Record<FaceName, RGB[]>>>({});
+  const [repairBanner, setRepairBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Scramble input state
+  // Scramble tab state
   const [scrambleText, setScrambleText] = useState<string>(
     "R U2 B' D2 F R2 D2 B2 L2 F' R2 U' L' D2 U' F' D R' U2 F"
   );
   const [wcaOrientation, setWcaOrientation] = useState(true);
 
-  const currentStep = SCAN_SEQUENCE[scanIdx];
+  const scannedFacesList = useMemo(
+    () => FACE_ORDER_DISPLAY.filter((f) => Boolean(capturedFaces[f])),
+    [capturedFaces]
+  );
+  const missingFacesList = useMemo(
+    () => FACE_ORDER_DISPLAY.filter((f) => !capturedFaces[f]),
+    [capturedFaces]
+  );
+  const scannedCount = scannedFacesList.length;
 
-  // Build custom prototypes from already-scanned centers for better live preview!
+  // Build room-calibrated LAB prototypes from all already-captured center stickers!
   const knownProtos = useMemo(() => {
     const p: Partial<Record<ColorCode, LAB>> = {};
-    for (const def of SCAN_SEQUENCE) {
-      const rgbArr = capturedFaces[def.face];
+    for (const face of FACE_NAMES) {
+      const rgbArr = capturedFaces[face];
       if (rgbArr && rgbArr[4]) {
-        p[def.centerColor] = rgbToLab(rgbArr[4]);
+        p[CFOP_DEFAULT_CENTERS[face]] = rgbToLab(rgbArr[4]);
       }
     }
     return p;
@@ -156,6 +129,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       streamRef.current = null;
     }
     setCamActive(false);
+    setStabilityPct(0);
+    stableFramesRef.current = 0;
   }, []);
 
   const startCamera = useCallback(async () => {
@@ -174,122 +149,252 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      prevRoiRef.current = null;
+      stableFramesRef.current = 0;
+      cooldownUntilRef.current = performance.now() + 900;
       setCamActive(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setCamError(
-        `Không thể mở camera (${msg}). Hãy cấp quyền Camera cho trình duyệt hoặc chuyển sang tab Nhập Scramble / Tô màu thủ công.`
+        `Không thể mở camera (${msg}). Hãy cấp quyền Camera cho trình duyệt hoặc chuyển sang tab Scramble / Tô màu.`
       );
       setCamActive(false);
     }
   }, []);
 
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
+  useEffect(() => () => stopCamera(), [stopCamera]);
 
-  // Live 3x3 sampling loop at ~10fps when camera is active
+  /**
+   * Runs full 6-center CIELAB classification + 4,096-rotation Orientation & Parity Auto-Solver!
+   */
+  const finalizeAll6Faces = useCallback(
+    (allCaptured: Record<FaceName, RGB[]>) => {
+      const { stickers: balanced, ambiguousIndices } = classifyAll54WithConfidence(
+        allCaptured,
+        CFOP_DEFAULT_CENTERS
+      );
+      const repaired = autoDeduceOrientationAndRepair(balanced, ambiguousIndices);
+      setStickers(repaired.stickers);
+      setRepairBanner({ ok: repaired.valid, text: repaired.message });
+      if (soundEnabled) playShutterBeep(repaired.valid);
+    },
+    [soundEnabled]
+  );
+
+  /**
+   * Commits a captured 9-RGB face for `targetFace` (either auto-inferred from center or manually locked).
+   */
+  const commitFaceCapture = useCallback(
+    (targetFace: FaceName, rgbs: RGB[], classifiedPreview: ColorCode[]) => {
+      const nextCaptured: Partial<Record<FaceName, RGB[]>> = {
+        ...capturedFaces,
+        [targetFace]: rgbs,
+      };
+      setCapturedFaces(nextCaptured);
+
+      // Update live stickers immediately for instant 2D/3D visual feedback
+      const fi = FACE_NAMES.indexOf(targetFace);
+      const nextStickers = stickers.slice();
+      for (let i = 0; i < 9; i++) {
+        nextStickers[fi * 9 + i] = i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : classifiedPreview[i];
+      }
+
+      // Flash + cooldown so user has smooth time to turn cube to next face!
+      setFlashSuccess(true);
+      setTimeout(() => setFlashSuccess(false), 320);
+      stableFramesRef.current = 0;
+      setStabilityPct(0);
+      cooldownUntilRef.current = performance.now() + 1450;
+      setCooldownActive(true);
+      setTimeout(() => setCooldownActive(false), 1450);
+
+      // Release manual re-scan lock after capturing
+      if (lockedFace === targetFace) {
+        setLockedFace(null);
+      }
+
+      const allSixReady = FACE_NAMES.every((f) => Boolean(nextCaptured[f]));
+      if (allSixReady) {
+        finalizeAll6Faces(nextCaptured as Record<FaceName, RGB[]>);
+      } else {
+        setStickers(nextStickers);
+        if (soundEnabled) playShutterBeep(false);
+      }
+    },
+    [capturedFaces, stickers, lockedFace, finalizeAll6Faces, soundEnabled]
+  );
+
+  const manualCaptureNow = useCallback(() => {
+    if (!camActive || liveRgb.length !== 9) return;
+    const target = lockedFace ?? detectedFace;
+    commitFaceCapture(target, liveRgb, livePreview);
+  }, [camActive, liveRgb, lockedFace, detectedFace, commitFaceCapture, livePreview]);
+
+  // =========================================================================
+  // MAIN REAL-TIME CV TRACKING + CENTER INFERENCE + HOLD-STILL AUTO-CAPTURE LOOP
+  // =========================================================================
   useEffect(() => {
     if (!camActive || tab !== 'camera') return;
-    const interval = window.setInterval(() => {
+
+    const REQUIRED_STABLE_FRAMES = 7; // ~0.75s steady hold at ~10fps
+
+    const timer = window.setInterval(() => {
       const video = videoRef.current;
-      const canvas = hiddenCanvasRef.current;
-      if (!video || !canvas || video.readyState < 2) return;
+      const fullCanvas = fullCanvasRef.current;
+      const workCanvas = workCanvasRef.current;
+      if (!video || !fullCanvas || !workCanvas || video.readyState < 2) return;
 
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       if (!vw || !vh) return;
-      canvas.width = vw;
-      canvas.height = vh;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
 
-      ctx.drawImage(video, 0, 0, vw, vh);
-      const roiSize = Math.floor(Math.min(vw, vh) * 0.56);
-      const roiX = Math.floor((vw - roiSize) / 2);
-      const roiY = Math.floor((vh - roiSize) / 2);
+      fullCanvas.width = vw;
+      fullCanvas.height = vh;
+      const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true });
+      if (!fullCtx) return;
+      fullCtx.drawImage(video, 0, 0, vw, vh);
 
-      // Always sample TRUE un-mirrored camera coordinates so physical face chirality stays 100% valid WCA!
-      // (When mirrorView is ON, we visually mirror only the preview dots & Left/Right HUD labels.)
-      const samples = sample3x3FromCanvas(ctx, roiX, roiY, roiSize, false);
-      setLiveRgb(samples);
-      const classified = samples.map((rgb, i) =>
-        i === 4 ? currentStep.centerColor : classifyLiveRGB(rgb, knownProtos)
+      // 1. Determine ROI: either CV Auto-Track OR Fixed Adjustable Grid
+      let roi: DetectedROI;
+      if (cvAutoTrack) {
+        // Run CV locator every 2nd tick (~5fps) and reuse EMA-smoothed box between ticks for silky speed
+        frameCounterRef.current++;
+        if (frameCounterRef.current % 2 === 1 || !prevRoiRef.current) {
+          const ww = 160;
+          const wh = Math.max(90, Math.round((vh / vw) * ww));
+          workCanvas.width = ww;
+          workCanvas.height = wh;
+          const wCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+          if (wCtx) {
+            wCtx.drawImage(video, 0, 0, ww, wh);
+            roi = detectCubeFaceROI(wCtx, ww, wh, vw, vh, prevRoiRef.current);
+            prevRoiRef.current = roi;
+          } else {
+            const s = Math.min(vw, vh) * (gridScalePct / 100);
+            roi = { x: (vw - s) / 2, y: (vh - s) / 2, size: s, confidence: 0.8, tracked: false };
+          }
+        } else {
+          roi = prevRoiRef.current;
+        }
+      } else {
+        const s = Math.min(vw, vh) * (gridScalePct / 100);
+        roi = { x: (vw - s) / 2, y: (vh - s) / 2, size: s, confidence: 1, tracked: true };
+        prevRoiRef.current = roi;
+      }
+
+      // Compute overlay CSS percentages (mirroring X visually if mirrorView is ON!)
+      const rawLeftPct = (roi.x / vw) * 100;
+      const widthPct = (roi.size / vw) * 100;
+      const topPct = (roi.y / vh) * 100;
+      const heightPct = (roi.size / vh) * 100;
+      const leftPct = mirrorView ? 100 - rawLeftPct - widthPct : rawLeftPct;
+      setRoiOverlay({
+        leftPct,
+        topPct,
+        widthPct,
+        heightPct,
+        tracked: roi.tracked,
+        confidence: roi.confidence,
+      });
+
+      // 2. Glare-filtered clean RGB sampling (always true physical non-mirrored coordinates!)
+      const { rgbs, avgVariance } = sample3x3Clean(fullCtx, roi.x, roi.y, roi.size);
+      setLiveRgb(rgbs);
+
+      // 3. Infer face automatically from CENTER sticker (unless user explicitly locked a face to re-scan!)
+      const inferred = inferFaceFromCenterRGB(rgbs[4], knownProtos);
+      const activeFace: FaceName = lockedFace ?? inferred.face;
+      setDetectedFace(activeFace);
+
+      const classified = rgbs.map((rgb, idx) =>
+        idx === 4 ? CFOP_DEFAULT_CENTERS[activeFace] : classifyLiveRGB(rgb, knownProtos)
       );
       setLivePreview(classified);
-    }, 100);
 
-    return () => window.clearInterval(interval);
-  }, [camActive, tab, currentStep, knownProtos]);
+      // 4. Hands-Free Hold-Still Auto-Capture logic
+      const now = performance.now();
+      const inCooldown = now < cooldownUntilRef.current;
+      const alreadyScanned = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
 
-  const captureCurrentFace = useCallback(() => {
-    if (!camActive || liveRgb.length !== 9) return;
-    const face = currentStep.face;
-    const nextCaptured: Partial<Record<FaceName, RGB[]>> = {
-      ...capturedFaces,
-      [face]: liveRgb,
-    };
-    setCapturedFaces(nextCaptured);
-
-    // Update stickers for this face right away
-    const fi = ['U', 'R', 'F', 'D', 'L', 'B'].indexOf(face);
-    const updated = stickers.slice();
-    for (let i = 0; i < 9; i++) {
-      updated[fi * 9 + i] = i === 4 ? currentStep.centerColor : livePreview[i];
-    }
-
-    // If ALL 6 faces are now captured -> run global CIELAB center-calibrated balanced classifier!
-    const allSix = SCAN_SEQUENCE.every((s) => Boolean(nextCaptured[s.face]));
-    if (allSix) {
-      const balanced = classifyAll54Balanced(
-        nextCaptured as Record<FaceName, RGB[]>,
-        CFOP_DEFAULT_CENTERS
-      );
-      setStickers(balanced);
-      setAutoCalibrated(true);
-    } else {
-      setStickers(updated);
-      if (scanIdx < SCAN_SEQUENCE.length - 1) {
-        setScanIdx(scanIdx + 1);
+      if (!autoCapture || inCooldown || alreadyScanned) {
+        stableFramesRef.current = 0;
+        setStabilityPct(0);
+        prevRgbRef.current = rgbs;
+        return;
       }
-    }
-  }, [camActive, liveRgb, currentStep, capturedFaces, stickers, livePreview, scanIdx]);
 
-  // Keyboard shortcut: Space / Enter to capture when camera is live
+      // Require: CV sees a clean sticker face (low blur/variance) AND consecutive frames match closely in LAB!
+      const delta = maxFrameLabDelta(prevRgbRef.current, rgbs);
+      prevRgbRef.current = rgbs;
+
+      const looksLikeCube = (!cvAutoTrack || roi.tracked) && avgVariance < 36;
+      if (looksLikeCube && delta < 11.5) {
+        stableFramesRef.current = Math.min(REQUIRED_STABLE_FRAMES, stableFramesRef.current + 1);
+      } else {
+        stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+      }
+
+      const pct = Math.round((stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100);
+      setStabilityPct(pct);
+
+      if (stableFramesRef.current >= REQUIRED_STABLE_FRAMES) {
+        commitFaceCapture(activeFace, rgbs, classified);
+      }
+    }, 105);
+
+    return () => window.clearInterval(timer);
+  }, [
+    camActive,
+    tab,
+    cvAutoTrack,
+    gridScalePct,
+    mirrorView,
+    knownProtos,
+    lockedFace,
+    capturedFaces,
+    autoCapture,
+    commitFaceCapture,
+  ]);
+
+  // Optional Space/Enter manual capture shortcut
   useEffect(() => {
     if (!camActive || tab !== 'camera') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
-        captureCurrentFace();
+        manualCaptureNow();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [camActive, tab, captureCurrentFace]);
+  }, [camActive, tab, manualCaptureNow]);
 
-  const recalibrateAll = () => {
-    const allSix = SCAN_SEQUENCE.every((s) => Boolean(capturedFaces[s.face]));
-    if (!allSix) return;
-    const balanced = classifyAll54Balanced(
-      capturedFaces as Record<FaceName, RGB[]>,
-      CFOP_DEFAULT_CENTERS
-    );
-    setStickers(balanced);
-    setAutoCalibrated(true);
+  const handleAutoRepairNow = () => {
+    if (scannedCount === 6) {
+      finalizeAll6Faces(capturedFaces as Record<FaceName, RGB[]>);
+    } else {
+      const res = autoDeduceOrientationAndRepair(stickers, []);
+      setStickers(res.stickers);
+      setRepairBanner({ ok: res.valid, text: res.message });
+    }
+  };
+
+  const resetAllScans = () => {
+    setCapturedFaces({});
+    setLockedFace(null);
+    setRepairBanner(null);
+    setStickers(CubeState.solvedCFOP().stickers);
+    stableFramesRef.current = 0;
+    setStabilityPct(0);
   };
 
   const applyScrambleToState = (alg: string, isWca = wcaOrientation) => {
     const base = isWca ? CubeState.solvedWCA() : CubeState.solvedCFOP();
     base.applyAlg(alg);
-    if (isWca) {
-      // Flip z2 so White is on D, Yellow on U, Green on F (matching CFOP view!)
-      base.applyAlg('z2');
-    }
+    if (isWca) base.applyAlg('z2');
     setStickers(base.stickers);
+    setRepairBanner(null);
   };
 
   const handleRandomScramble = () => {
@@ -299,43 +404,53 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   };
 
   const handleStickerPaint = (idx: number) => {
-    // Prevent overwriting centers accidentally so orientation stays valid
     if (idx % 9 === 4) return;
     const next = stickers.slice();
-    next[idx] = selectedPaint;
+    // If clicking a sticker that ALREADY has `selectedPaint`, cycle to the next color for super-fast 1-tap fixing!
+    if (next[idx] === selectedPaint) {
+      const ci = COLOR_CYCLE.indexOf(next[idx]);
+      next[idx] = COLOR_CYCLE[(ci + 1) % COLOR_CYCLE.length];
+    } else {
+      next[idx] = selectedPaint;
+    }
     setStickers(next);
   };
 
   const cubeState = useMemo(() => new CubeState(stickers), [stickers]);
   const validation = useMemo(() => validateCubeState(cubeState), [cubeState]);
-  const scannedCount = Object.keys(capturedFaces).length;
-
-  const visualLeftColor = mirrorView ? currentStep.camRightColor : currentStep.camLeftColor;
-  const visualRightColor = mirrorView ? currentStep.camLeftColor : currentStep.camRightColor;
-
-  const renderDirBadge = (arrow: string, dirLabel: string, col: ColorCode) => (
-    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[11px] font-bold text-slate-100 whitespace-nowrap">
-      <span className="text-cyan-400">{arrow}</span>
-      <span className="text-slate-400 font-semibold">{dirLabel}:</span>
-      <span
-        className="w-3.5 h-3.5 rounded-sm border border-white/40 shrink-0"
-        style={{ backgroundColor: COLORS[col].hex }}
-      />
-      <span>{COLORS[col].nameVi}</span>
-    </div>
-  );
 
   const handleSolveNow = () => {
     if (!validation.valid) return;
     stopCamera();
     const label =
       tab === 'camera'
-        ? 'Quét Camera'
+        ? 'Quét Camera CV'
         : tab === 'scramble'
         ? `Scramble: ${scrambleText.trim().slice(0, 32)}`
         : 'Tô màu thủ công';
     onCubeReady(cubeState.clone(), label);
   };
+
+  const activeFaceColor = CFOP_DEFAULT_CENTERS[lockedFace ?? detectedFace];
+  const isCurrentFaceAlreadyDone =
+    Boolean(capturedFaces[detectedFace]) && lockedFace !== detectedFace;
+
+  // Dynamic smart prompt shown right inside camera frame
+  const livePromptText = !camActive
+    ? ''
+    : scannedCount === 6 && !lockedFace
+    ? '🎉 Đủ 6/6 mặt! Kiểm tra mô hình 3D bên phải hoặc bấm vào 1 mặt bên dưới để chụp lại.'
+    : cooldownActive
+    ? '✓ Đã chụp! Hãy xoay Rubik sang mặt khác chưa quét...'
+    : isCurrentFaceAlreadyDone
+    ? `✓ Mặt tâm ${COLORS[activeFaceColor].nameVi} đã quét xong — hãy xoay sang mặt còn thiếu (${missingFacesList
+        .map((f) => COLORS[CFOP_DEFAULT_CENTERS[f]].nameVi)
+        .join(', ')})`
+    : stabilityPct > 15
+    ? `Giữ yên mặt tâm ${COLORS[activeFaceColor].nameVi} (${lockedFace ?? detectedFace})... ${stabilityPct}%`
+    : lockedFace
+    ? `Đang khóa quét lại mặt ${lockedFace} (tâm ${COLORS[CFOP_DEFAULT_CENTERS[lockedFace]].nameVi}) — giữ yên vào khung`
+    : `Đưa BẤT KỲ mặt nào chưa quét vào khung — hệ thống tự nhận từ tâm & tự chụp!`;
 
   return (
     <div className="space-y-5">
@@ -351,8 +466,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 : 'text-slate-300 hover:bg-slate-800/80'
             }`}
           >
-            <Camera className="w-4 h-4" />
-            Quét bằng Camera (6 mặt)
+            <ScanLine className="w-4 h-4" />
+            Quét Camera CV (Tự nhận từ tâm)
           </button>
           <button
             type="button"
@@ -404,65 +519,34 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Camera / Scramble / Manual Controls */}
+        {/* Left: CV Camera / Scramble / Manual */}
         <div className="lg:col-span-7 space-y-4">
           {tab === 'camera' && (
-            <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-4 space-y-4">
-              {/* Step selector pills */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {SCAN_SEQUENCE.map((step, idx) => {
-                  const done = Boolean(capturedFaces[step.face]);
-                  const active = idx === scanIdx;
-                  return (
-                    <button
-                      key={step.face}
-                      type="button"
-                      onClick={() => setScanIdx(idx)}
-                      className={`flex flex-col items-center gap-1 py-2 px-1 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                        active
-                          ? 'bg-cyan-500/15 border-cyan-400 text-cyan-200'
-                          : done
-                          ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
-                          : 'bg-[#0b0e14] border-slate-800 text-slate-400 hover:border-slate-700'
-                      }`}
-                    >
-                      <span
-                        className="w-4 h-4 rounded-sm border border-black/30"
-                        style={{ backgroundColor: COLORS[step.centerColor].hex }}
-                      />
-                      <span>
-                        {step.face} {done ? '✓' : ''}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Holding Instruction Banner */}
-              <div className="flex items-center justify-between gap-3 bg-[#0b0e14] border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-4 space-y-3.5">
+              {/* Top Feature Strip: Free-Order Center Inference Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0e14] border border-slate-800 rounded-xl px-3.5 py-2.5">
                 <div className="space-y-0.5">
-                  <div className="text-sm font-bold text-slate-100">{currentStep.title}</div>
-                  <div className="text-xs text-slate-400">{currentStep.instruction}</div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-400">
-                  <div className="flex flex-col items-center">
-                    <span>Trên</span>
-                    <span
-                      className="w-5 h-5 rounded border border-black/40 mt-0.5"
-                      style={{ backgroundColor: COLORS[currentStep.topColor].hex }}
-                    />
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
+                    <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>Quét tự do 6 mặt bất kỳ — CV tự suy luận từ màu tâm!</span>
                   </div>
-                  <div className="flex flex-col items-center">
-                    <span>Tâm</span>
-                    <span
-                      className="w-5 h-5 rounded border border-black/40 mt-0.5"
-                      style={{ backgroundColor: COLORS[currentStep.centerColor].hex }}
-                    />
-                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Không cần nhớ thứ tự hay sợ xoay ngược U/D — cứ đưa từng mặt vào khung &amp; giữ yên ~0.8s, máy tự chụp và tự xoay khớp 4,096 chiều bằng định luật Parity!
+                  </p>
                 </div>
+                {scannedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetAllScans}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Quét lại 0/6
+                  </button>
+                )}
               </div>
 
-              {/* Live Video Viewport with 3x3 Guide Overlay + 4-Direction Position Compass HUD */}
+              {/* Live Camera Viewport with Dynamic CV Tracking Box & Auto-Capture Ring */}
               <div className="relative aspect-[4/3] w-full bg-[#070a10] rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
                 <video
                   ref={videoRef}
@@ -472,223 +556,387 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                     camActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
                 />
-                <canvas ref={hiddenCanvasRef} className="hidden" />
+                <canvas ref={fullCanvasRef} className="hidden" />
+                <canvas ref={workCanvasRef} className="hidden" />
+
+                {/* Capture flash feedback */}
+                {flashSuccess && (
+                  <div className="pointer-events-none absolute inset-0 z-30 bg-emerald-400/35 border-4 border-emerald-400 rounded-2xl transition-opacity" />
+                )}
 
                 {camActive ? (
                   <>
-                    {/* Centered 3x3 Alignment Grid with 4-Side Orientation Compass */}
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <div className="relative w-[54%] aspect-square">
-                        {/* TOP Direction Badge */}
-                        <div className="absolute -top-9 left-1/2 -translate-x-1/2">
-                          {renderDirBadge('▲', 'TRÊN', currentStep.topColor)}
-                        </div>
+                    {/* Dynamic CV-Tracked OR Fixed Adjustable 3x3 Reticle */}
+                    <div
+                      className="pointer-events-none absolute z-10 transition-[left,top,width,height] duration-100 ease-out"
+                      style={{
+                        left: `${roiOverlay.leftPct}%`,
+                        top: `${roiOverlay.topPct}%`,
+                        width: `${roiOverlay.widthPct}%`,
+                        height: `${roiOverlay.heightPct}%`,
+                      }}
+                    >
+                      {/* Top Floating Detected Center Badge right above the box */}
+                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/90 backdrop-blur-md border border-cyan-400/50 shadow-lg text-[11px] font-bold whitespace-nowrap">
+                        <span
+                          className="w-3.5 h-3.5 rounded-sm border border-white/50 shrink-0"
+                          style={{ backgroundColor: COLORS[activeFaceColor].hex }}
+                        />
+                        <span className="text-white">
+                          {lockedFace ? `Khóa: ${lockedFace}` : `Tâm ${COLORS[activeFaceColor].nameVi} (${detectedFace})`}
+                        </span>
+                        {isCurrentFaceAlreadyDone && (
+                          <span className="text-emerald-300 font-extrabold">· Đã quét ✓</span>
+                        )}
+                      </div>
 
-                        {/* BOTTOM Direction Badge */}
-                        <div className="absolute -bottom-9 left-1/2 -translate-x-1/2">
-                          {renderDirBadge('▼', 'DƯỚI', currentStep.bottomColor)}
-                        </div>
+                      {/* 3x3 Live Color + Raw RGB Ring Grid */}
+                      <div
+                        className={`w-full h-full grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-2xl border-2 transition-colors shadow-[0_0_0_9999px_rgba(6,9,15,0.42)] ${
+                          stabilityPct >= 60
+                            ? 'border-emerald-400'
+                            : roiOverlay.tracked
+                            ? 'border-cyan-400'
+                            : 'border-slate-500/70 border-dashed'
+                        }`}
+                      >
+                        {Array.from({ length: 9 }, (_, visualIdx) => {
+                          const r = Math.floor(visualIdx / 3);
+                          const c = visualIdx % 3;
+                          const sampleIdx = r * 3 + (mirrorView ? 2 - c : c);
+                          const col = livePreview[sampleIdx] ?? activeFaceColor;
+                          const rawRgb = liveRgb[sampleIdx];
+                          const rawCss = rawRgb ? `rgb(${rawRgb[0]},${rawRgb[1]},${rawRgb[2]})` : '#1e293b';
+                          const isCenter = visualIdx === 4;
 
-                        {/* LEFT Direction Badge */}
-                        <div className="absolute top-1/2 -left-3 -translate-x-full -translate-y-1/2 hidden sm:block">
-                          <div className="flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[10px] font-bold text-slate-100">
-                            <span className="text-cyan-400">◀ TRÁI</span>
-                            <span
-                              className="w-4 h-4 rounded-sm border border-white/40"
-                              style={{ backgroundColor: COLORS[visualLeftColor].hex }}
-                            />
-                            <span>{COLORS[visualLeftColor].nameVi}</span>
-                          </div>
-                        </div>
-
-                        {/* RIGHT Direction Badge */}
-                        <div className="absolute top-1/2 -right-3 translate-x-full -translate-y-1/2 hidden sm:block">
-                          <div className="flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[10px] font-bold text-slate-100">
-                            <span className="text-cyan-400">PHẢI ▶</span>
-                            <span
-                              className="w-4 h-4 rounded-sm border border-white/40"
-                              style={{ backgroundColor: COLORS[visualRightColor].hex }}
-                            />
-                            <span>{COLORS[visualRightColor].nameVi}</span>
-                          </div>
-                        </div>
-
-                        {/* 3x3 Live Sampling Grid */}
-                        <div className="w-full h-full grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-xl border-2 border-cyan-400/95 shadow-[0_0_0_9999px_rgba(7,10,16,0.48)]">
-                          {Array.from({ length: 9 }, (_, visualIdx) => {
-                            const r = Math.floor(visualIdx / 3);
-                            const c = visualIdx % 3;
-                            const sampleIdx = r * 3 + (mirrorView ? 2 - c : c);
-                            const col = livePreview[sampleIdx] ?? currentStep.centerColor;
-                            const isCenter = visualIdx === 4;
-                            return (
+                          return (
+                            <div
+                              key={visualIdx}
+                              className={`relative rounded-lg border flex items-center justify-center ${
+                                isCenter ? 'border-cyan-300/90' : 'border-white/35'
+                              }`}
+                              style={{ backgroundColor: `${COLORS[col].hex}26` }}
+                            >
+                              {/* Outer ring = actual raw camera RGB, inner dot = classified color */}
                               <div
-                                key={visualIdx}
-                                className={`relative rounded-lg border flex flex-col items-center justify-center ${
-                                  isCenter ? 'border-cyan-300 bg-cyan-500/10' : 'border-white/45'
-                                }`}
+                                className="rounded-full p-[3px] shadow-md"
+                                style={{ backgroundColor: rawCss }}
                               >
-                                <span
-                                  className={`${
-                                    isCenter ? 'w-6 h-6 ring-2 ring-cyan-300/80' : 'w-5 h-5'
-                                  } rounded-full border-2 border-slate-950 shadow-md`}
+                                <div
+                                  className={`${isCenter ? 'w-5 h-5' : 'w-4 h-4'} rounded-full border border-slate-950`}
                                   style={{ backgroundColor: COLORS[col].hex }}
                                 />
-                                {isCenter && (
-                                  <span className="mt-0.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-black/80 text-cyan-200 whitespace-nowrap">
-                                    Tâm {currentStep.face} · {COLORS[currentStep.centerColor].nameVi}
-                                  </span>
-                                )}
                               </div>
-                            );
-                          })}
-                        </div>
+
+                              {/* Circular SVG Stability Lock Progress Ring on Center Cell! */}
+                              {isCenter && autoCapture && stabilityPct > 0 && (
+                                <svg
+                                  className="absolute inset-0 w-full h-full -rotate-90 p-0.5"
+                                  viewBox="0 0 36 36"
+                                >
+                                  <circle
+                                    cx="18"
+                                    cy="18"
+                                    r="15"
+                                    fill="none"
+                                    stroke="rgba(16,185,129,0.22)"
+                                    strokeWidth="2.5"
+                                  />
+                                  <circle
+                                    cx="18"
+                                    cy="18"
+                                    r="15"
+                                    fill="none"
+                                    stroke="#34d399"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeDasharray={94.25}
+                                    strokeDashoffset={94.25 * (1 - stabilityPct / 100)}
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    {/* Top-left progress pill */}
-                    <div className="absolute top-2.5 left-2.5 flex items-center gap-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-semibold text-cyan-200 border border-cyan-500/35">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      {scannedCount}/6 mặt · Space để chụp
+                    {/* Top-left CV Status Pill */}
+                    <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-2 bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold text-cyan-200 border border-cyan-500/35">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          roiOverlay.tracked ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                        }`}
+                      />
+                      <span>
+                        {cvAutoTrack
+                          ? roiOverlay.tracked
+                            ? `CV Bám khối (${Math.round(roiOverlay.confidence * 100)}%)`
+                            : 'CV đang tìm khối Rubik...'
+                          : `Khung cố định (${gridScalePct}%)`}
+                      </span>
                     </div>
 
-                    {/* Top-right mirror indicator */}
-                    <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-300 border border-slate-700/70">
-                      {mirrorView ? 'Góc nhìn gương (trái/phải theo tay bạn)' : 'Góc nhìn thẳng camera'}
+                    {/* Top-right Missing Faces Pill */}
+                    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5 bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-700/80">
+                      <span className="text-slate-300">{scannedCount}/6</span>
+                      {missingFacesList.length > 0 ? (
+                        <div className="flex items-center gap-1 pl-1 border-l border-slate-700">
+                          <span className="text-[10px] text-slate-400">Thiếu:</span>
+                          {missingFacesList.map((f) => (
+                            <span
+                              key={f}
+                              title={`Còn thiếu mặt ${COLORS[CFOP_DEFAULT_CENTERS[f]].nameVi}`}
+                              className="w-3 h-3 rounded-sm border border-white/40"
+                              style={{ backgroundColor: COLORS[CFOP_DEFAULT_CENTERS[f]].hex }}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-emerald-300">Đủ 6 mặt ✓</span>
+                      )}
                     </div>
 
-                    {/* Bottom turn-direction instruction bar right inside camera viewport */}
-                    <div className="pointer-events-none absolute bottom-2 inset-x-3 flex justify-center">
-                      <div className="px-3 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-cyan-500/35 text-[11px] font-semibold text-cyan-100 text-center shadow-lg">
-                        {currentStep.turnCue}
+                    {/* Bottom Dynamic Smart Status Bar */}
+                    <div className="pointer-events-none absolute bottom-2.5 inset-x-3 z-20 flex justify-center">
+                      <div
+                        className={`px-3.5 py-1.5 rounded-full backdrop-blur-md border text-[11px] font-bold shadow-lg text-center ${
+                          cooldownActive || scannedCount === 6
+                            ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200'
+                            : stabilityPct > 15
+                            ? 'bg-cyan-950/90 border-cyan-400/60 text-cyan-100'
+                            : 'bg-slate-950/85 border-slate-700/80 text-slate-200'
+                        }`}
+                      >
+                        {livePromptText}
                       </div>
                     </div>
                   </>
                 ) : (
-                  <div className="relative z-10 w-full h-full flex flex-col items-center justify-between p-4 sm:p-5 text-center">
-                    {/* Top visual compass indicator */}
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {renderDirBadge('▲', 'TRÊN', currentStep.topColor)}
-                      {renderDirBadge('◀', 'TRÁI', visualLeftColor)}
-                      {renderDirBadge('▶', 'PHẢI', visualRightColor)}
-                      {renderDirBadge('▼', 'DƯỚI', currentStep.bottomColor)}
-                    </div>
-
-                    {/* Center CTA + Expected Center Visual */}
-                    <div className="space-y-3 my-auto py-2">
-                      <div className="flex items-center justify-center gap-3">
-                        <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                          <Camera className="w-7 h-7" />
-                        </div>
-                        <div className="grid grid-cols-3 gap-1 p-1.5 rounded-xl bg-slate-950 border border-cyan-400/50">
-                          {Array.from({ length: 9 }, (_, i) => (
-                            <span
-                              key={i}
-                              className="w-3.5 h-3.5 rounded-[3px] border border-slate-700/80 flex items-center justify-center text-[8px] font-black"
-                              style={{
-                                backgroundColor:
-                                  i === 4 ? COLORS[currentStep.centerColor].hex : '#131926',
-                                color: i === 4 ? '#0f172a' : 'transparent',
-                              }}
-                            >
-                              {i === 4 ? currentStep.face : ''}
-                            </span>
-                          ))}
-                        </div>
+                  /* Camera OFF Hero Launch State */
+                  <div className="relative z-10 text-center px-6 py-8 space-y-4 max-w-md">
+                    <div className="flex items-center justify-center gap-3">
+                      <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shadow-lg shadow-cyan-500/10">
+                        <ScanLine className="w-7 h-7" />
                       </div>
-                      <div>
-                        <p className="text-sm font-bold text-slate-100">
-                          Bật Webcam để quét trực tiếp Rubik của bạn
-                        </p>
-                        <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                          Khi bật cam, la bàn 4 hướng (Trên / Dưới / Trái / Phải) và tâm mục tiêu sẽ hiện trực tiếp quanh khung 3×3 để bạn căn đặt Rubik cực dễ.
-                        </p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-base font-extrabold text-white">
+                        Quét Rubik Rảnh Tay bằng Computer Vision
+                      </p>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Chỉ cần cầm Rubik đưa lần lượt <strong>6 mặt bất kỳ</strong> vào camera và giữ yên <strong>0.8 giây</strong>. Hệ thống tự bám khối, tự nhận diện mặt từ viên tâm, tự chụp và tự xoay khớp chiều bằng CIELAB + định luật Parity!
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-200">
+                        🤖 CV Bám khối 3×3
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
+                        ⚡ Tự chụp khi giữ yên
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-200">
+                        🪄 Tự xoay khớp 4,096 chiều
+                      </span>
+                    </div>
+                    {camError && (
+                      <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
+                        {camError}
                       </div>
-                      {camError && (
-                        <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-2.5 max-w-md mx-auto">
-                          {camError}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={startCamera}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
-                      >
-                        <Camera className="w-4 h-4" />
-                        Bật Camera ngay
-                      </button>
-                    </div>
-
-                    {/* Bottom turn guide preview */}
-                    <div className="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-cyan-200/90">
-                      {currentStep.turnCue}
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={startCamera}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-cyan-500/25 transition-all cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" />
+                      Bật Camera CV ngay
+                    </button>
                   </div>
                 )}
               </div>
 
-              {/* Camera Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
-                  {camActive ? (
-                    <>
+              {/* Clean Camera & CV Controls Toolbar */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {camActive ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={manualCaptureNow}
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          Chụp ngay ({lockedFace ?? detectedFace})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopCamera}
+                          className="flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
+                        >
+                          <CameraOff className="w-3.5 h-3.5" />
+                          Tắt Cam
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        onClick={captureCurrentFace}
-                        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm cursor-pointer"
+                        onClick={startCamera}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-xs font-bold cursor-pointer"
                       >
-                        <Camera className="w-4 h-4" />
-                        Chụp mặt {currentStep.face} (Space)
+                        <Camera className="w-3.5 h-3.5" />
+                        Mở Camera
                       </button>
-                      <button
-                        type="button"
-                        onClick={stopCamera}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
-                      >
-                        <CameraOff className="w-3.5 h-3.5" />
-                        Tắt Cam
-                      </button>
-                    </>
-                  ) : (
+                    )}
+
                     <button
                       type="button"
-                      onClick={startCamera}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-xs font-semibold cursor-pointer"
+                      onClick={() => setCvAutoTrack((v) => !v)}
+                      className={`flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                        cvAutoTrack
+                          ? 'bg-cyan-500/15 border-cyan-500/45 text-cyan-200'
+                          : 'bg-[#0b0e14] border-slate-800 text-slate-400'
+                      }`}
                     >
-                      <Camera className="w-3.5 h-3.5" />
-                      Mở Camera
+                      <Focus className="w-3.5 h-3.5" />
+                      CV Bám khối: {cvAutoTrack ? 'BẬT' : 'TẮT'}
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setMirrorView((m) => !m)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border cursor-pointer ${
-                      mirrorView
-                        ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-200'
-                        : 'bg-slate-900 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <FlipHorizontal2 className="w-3.5 h-3.5" />
-                    Lật gương: {mirrorView ? 'BẬT' : 'TẮT'}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setAutoCapture((v) => !v)}
+                      className={`flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                        autoCapture
+                          ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-200'
+                          : 'bg-[#0b0e14] border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      Tự chụp: {autoCapture ? 'BẬT' : 'TẮT'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMirrorView((m) => !m)}
+                      className={`flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                        mirrorView
+                          ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-200'
+                          : 'bg-[#0b0e14] border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <FlipHorizontal2 className="w-3.5 h-3.5" />
+                      Gương: {mirrorView ? 'BẬT' : 'TẮT'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSoundEnabled((s) => !s)}
+                      title="Âm thanh chụp tách khi tự khóa mặt"
+                      className="p-2 rounded-xl bg-[#0b0e14] border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
+                    >
+                      {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
 
-                {scannedCount === 6 && (
-                  <button
-                    type="button"
-                    onClick={recalibrateAll}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25 cursor-pointer"
-                  >
-                    <Wand2 className="w-3.5 h-3.5" />
-                    Cân bằng màu CIELAB (6 tâm)
-                  </button>
+                {/* Adjustable Reticle Size Slider (shown when Fixed Grid mode is selected!) */}
+                {!cvAutoTrack && (
+                  <div className="flex items-center gap-3 bg-[#0b0e14] border border-slate-800 rounded-xl px-3.5 py-2 text-xs">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="text-slate-400 font-semibold whitespace-nowrap">Cỡ khung lưới:</span>
+                    <input
+                      type="range"
+                      min={32}
+                      max={72}
+                      value={gridScalePct}
+                      onChange={(e) => setGridScalePct(Number(e.target.value))}
+                      className="flex-1 accent-cyan-500 cursor-pointer"
+                    />
+                    <span className="font-mono text-cyan-300 font-bold w-9 text-right">
+                      {gridScalePct}%
+                    </span>
+                  </div>
                 )}
               </div>
 
-              {autoCalibrated && (
-                <div className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2">
-                  ✓ Đã tự động cân bằng ánh sáng 54 ô bằng 6 tâm màu CIELAB! Nếu có ô nào lệch màu do chói đèn, bạn chỉ cần chạm trực tiếp vào ô đó trên sơ đồ bên phải để chỉnh nhanh.
+              {/* 6-Face Visual Filmstrip (Live Mini 3x3 Thumbnails — Click Any Face to Lock & Re-scan!) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="font-semibold">
+                    Tiến độ 6 mặt ({scannedCount}/6) — bấm vào bất kỳ mặt nào để khóa &amp; quét lại mặt đó:
+                  </span>
+                  {lockedFace && (
+                    <button
+                      type="button"
+                      onClick={() => setLockedFace(null)}
+                      className="text-cyan-300 hover:underline font-semibold cursor-pointer"
+                    >
+                      Mở lại tự nhận tâm
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {FACE_ORDER_DISPLAY.map((face) => {
+                    const done = Boolean(capturedFaces[face]);
+                    const isLocked = lockedFace === face;
+                    const isDetectedNow = camActive && !lockedFace && detectedFace === face;
+                    const fi = FACE_NAMES.indexOf(face);
+                    const faceStickers = stickers.slice(fi * 9, fi * 9 + 9);
+                    const centerCol = CFOP_DEFAULT_CENTERS[face];
+
+                    return (
+                      <button
+                        key={face}
+                        type="button"
+                        onClick={() => setLockedFace(isLocked ? null : face)}
+                        className={`p-2 rounded-xl border transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                          isLocked
+                            ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/40'
+                            : isDetectedNow
+                            ? 'bg-cyan-500/15 border-cyan-400'
+                            : done
+                            ? 'bg-emerald-500/10 border-emerald-500/40'
+                            : 'bg-[#0b0e14] border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        {/* Mini 3x3 grid preview */}
+                        <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded bg-slate-950 border border-slate-800">
+                          {Array.from({ length: 9 }, (_, i) => (
+                            <span
+                              key={i}
+                              className="w-2.5 h-2.5 rounded-[2px]"
+                              style={{
+                                backgroundColor:
+                                  done || i === 4
+                                    ? COLORS[i === 4 ? centerCol : faceStickers[i]].hex
+                                    : '#1e293b',
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div className="text-[10px] font-bold flex items-center gap-1">
+                          <span className={done ? 'text-emerald-300' : 'text-slate-300'}>
+                            {COLORS[centerCol].nameVi}
+                          </span>
+                          {done && <span className="text-emerald-400">✓</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Auto-Repair Result Banner */}
+              {repairBanner && (
+                <div
+                  className={`text-xs rounded-xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
+                    repairBanner.ok
+                      ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                      : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                  }`}
+                >
+                  <span>{repairBanner.text}</span>
                 </div>
               )}
             </div>
@@ -699,7 +947,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               <div>
                 <h3 className="text-base font-bold text-slate-100">Nhập công thức Scramble thực tế</h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Dán scramble từ csTimer / WCA hoặc tạo scramble ngẫu nhiên để nghiệm lời giải CFOP, X-Cross, Keyhole & ZBLL!
+                  Dán scramble từ csTimer / WCA hoặc tạo scramble ngẫu nhiên để nghiệm lời giải CFOP, X-Cross, Keyhole &amp; ZBLL!
                 </p>
               </div>
 
@@ -749,7 +997,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 <div>
                   <h3 className="text-base font-bold text-slate-100">Tô màu thủ công từng ô</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Chọn màu ở bảng dưới rồi bấm vào các ô trên sơ đồ 2D bên phải (6 ô tâm được cố định chuẩn WCA).
+                    Chọn màu ở bảng dưới rồi chạm vào các ô trên sơ đồ 2D bên phải (chạm liên tiếp 1 ô để xoay vòng 6 màu cực nhanh!).
                   </p>
                 </div>
                 <button
@@ -763,7 +1011,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               </div>
 
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {(['W', 'Y', 'G', 'B', 'R', 'O'] as ColorCode[]).map((code) => (
+                {COLOR_CYCLE.map((code) => (
                   <button
                     key={code}
                     type="button"
@@ -787,14 +1035,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             </div>
           )}
 
-          {/* Quick Color Palette for quick touch-up even in Camera mode! */}
+          {/* Quick Touch-Up Palette + Auto-Fix Button under Camera */}
           {tab === 'camera' && (
             <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
-                Sửa nhanh sticker (chọn màu rồi chạm vào ô trên lưới 2D):
-              </span>
-              <div className="flex items-center gap-1.5">
-                {(['W', 'Y', 'G', 'B', 'R', 'O'] as ColorCode[]).map((code) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-slate-400 mr-1">Chỉnh nhanh 2D:</span>
+                {COLOR_CYCLE.map((code) => (
                   <button
                     key={code}
                     type="button"
@@ -814,6 +1060,15 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                   </button>
                 ))}
               </div>
+
+              <button
+                type="button"
+                onClick={handleAutoRepairNow}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/35 text-xs font-bold cursor-pointer"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                Tự xoay khớp chiều &amp; sửa màu
+              </button>
             </div>
           )}
         </div>
@@ -823,7 +1078,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
           <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-4 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Xem trước 3D & Sơ đồ 2D (chạm để sửa màu)
+                Xem trước 3D &amp; Sơ đồ 2D (chạm để sửa nhanh)
               </span>
               <span className="text-[11px] text-slate-500">Kéo chuột để xoay 3D</span>
             </div>
@@ -836,7 +1091,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               <CubeNet2D
                 stickers={stickers}
                 onStickerClick={handleStickerPaint}
-                activeFace={tab === 'camera' ? currentStep.face : null}
+                activeFace={tab === 'camera' ? (lockedFace ?? detectedFace) : null}
                 compact
               />
             </div>
@@ -846,17 +1101,27 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               <div className="flex items-center gap-2.5 bg-emerald-500/10 border border-emerald-500/35 rounded-xl px-3.5 py-2.5 text-emerald-300 text-xs font-medium">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
-                  Trạng thái Rubik hợp lệ 100% (đủ 9 ô/màu, đúng parity góc & cạnh) — sẵn sàng giải CFOP / ZBLL!
+                  Trạng thái Rubik hợp lệ 100% (đủ 9 ô/màu, đúng parity góc &amp; cạnh) — sẵn sàng giải CFOP / ZBLL!
                 </span>
               </div>
             ) : (
-              <div className="bg-rose-500/10 border border-rose-500/35 rounded-xl p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-rose-300 text-xs font-bold">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  Trạng thái Rubik chưa hợp lệ — vui lòng kiểm tra lại:
+              <div className="bg-rose-500/10 border border-rose-500/35 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-rose-300 text-xs font-bold">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    Trạng thái chưa khớp parity:
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAutoRepairNow}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    Tự sửa chiều xoay
+                  </button>
                 </div>
                 <ul className="list-disc pl-5 text-xs text-rose-200/90 space-y-0.5">
-                  {validation.errors.slice(0, 4).map((e, i) => (
+                  {validation.errors.slice(0, 3).map((e, i) => (
                     <li key={i}>{e}</li>
                   ))}
                 </ul>

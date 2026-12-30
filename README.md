@@ -28,8 +28,8 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/images/preview-scanner-hud.png" alt="Quét Rubik bằng Camera 6 mặt CIELAB kèm la bàn 4 hướng trực tiếp trên khung cam" width="100%">
-      <p align="center"><sub><b>Quét Camera 6 mặt (La bàn 4 hướng + CIELAB)</b> — Hiện trực tiếp hướng Trên/Dưới/Trái/Phải &amp; mũi tên xoay quanh khung cam 3×3, xem trước 3D Three.js &amp; kiểm tra 3 định luật parity.</sub></p>
+      <img src="docs/images/preview-scanner-cv.png" alt="Quét Rubik rảnh tay bằng Computer Vision tự nhận từ tâm & tự xoay khớp 4,096 chiều" width="100%">
+      <p align="center"><sub><b>🤖 Quét Camera CV Rảnh Tay (Tự nhận từ tâm)</b> — Tự bám khối Rubik 3×3, tự chụp khi giữ yên 0.8s, quét tự do 6 mặt bất kỳ &amp; tự suy luận khớp chiều 4,096 hướng bằng CIELAB + Parity trong 0.38ms!</sub></p>
     </td>
     <td width="50%">
       <img src="docs/images/preview-solver.png" alt="Giải CFOP Tricks & ZBLS → ZBLL song song 5 chế độ" width="100%">
@@ -95,11 +95,12 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 
 ## Tính năng nổi bật
 
-### 1. 📷 Quét Rubik bằng Camera (CIELAB 6-Center Auto Calibration)
-- Quét trực tiếp 6 mặt qua webcam với khung lưới 3×3 căn chỉnh và nút/phím tắt **Space** để chụp từng mặt.
-- **Tự cân bằng màu ánh sáng phòng (CIELAB)**: Lấy mẫu trung vị (median RGB) ở tâm mỗi ô để loại bỏ lóa đèn, dùng **6 ô tâm thực tế** làm mẫu màu chuẩn hóa trong không gian **CIE L\*a\*b\*** và tối ưu gán cân bằng đúng 9 ô/màu bằng thuật toán *margin-ordered assignment + 2-opt swap* — hạn chế tối đa nhầm Trắng/Vàng và Đỏ/Cam.
-- Chạm trực tiếp vào sơ đồ 2D để chỉnh tay sticker nếu bị chói sáng, xem trước **3D Three.js** thời gian thực, và **kiểm tra tính giải được vật lý** (đủ 9 ô/màu, hệ tâm thuận WCA, Corner Twist Parity, Edge Flip Parity, Permutation Parity).
-- Hỗ trợ bổ sung **Nhập / Random Scramble WCA** (tự động lật `z2` từ chuẩn WCA Trắng-trên sang đáy Trắng CFOP) và **Tô màu thủ công**.
+### 1. 📷 Quét Rubik Rảnh Tay bằng Computer Vision (Tự nhận từ tâm + CIELAB + Parity)
+- **Quét tự do 6 mặt bất kỳ (Free-Order Center Inference)**: Không cần nhớ thứ tự mặt hay lo xoay ngược mặt `U/D` — CV đọc **viên tâm** để tự biết bạn đang giơ mặt nào (`F/R/B/L/U/D`) và hiển thị các mặt còn thiếu.
+- **Tự bám khối 3×3 + Chụp rảnh tay (CV Auto-Track & Hold-Still Auto-Capture)**: Khung lưới tự trượt bám theo khối Rubik (hoặc chuyển sang khung cố định có thanh chỉnh cỡ `32%–72%`). Chỉ cần giữ yên ~0.8 giây → vòng tròn khóa xanh chạy đủ 100% → tự chụp kèm tiếng tách &amp; thời gian nghỉ 1.4s để bạn xoay sang mặt kế tiếp không cần chạm bàn phím!
+- **Lọc chói đèn + Tự cân bằng màu CIELAB 6 tâm**: Tự loại bỏ 20% pixel chói sáng (specular glare) và 15% viền đen tối trong từng ô, dùng **6 ô tâm thực tế** chuẩn hóa không gian **CIE L\*a\*b\*** + tối ưu phân bổ đúng 9 ô/màu (*2-opt swap*).
+- **Tự suy luận khớp chiều 4,096 hướng & Tự sửa lỗi Parity (`0.38 ms`)**: Ngay khi đủ 6 mặt, bộ giải tổ hợp tự kiểm tra toàn bộ $4^6 = 4,096$ tổ hợp xoay `0°/90°/180°/270°` của từng mặt + tự phát hiện/sửa 1 cặp màu nghi ngờ (Đỏ↔Cam, Trắng↔Vàng) bằng 3 định luật Parity vật lý — khôi phục đúng 100% cục Rubik thật dù bạn nghiêng mặt nào!
+- Hỗ trợ bổ sung **Nhập / Random Scramble WCA** (tự động lật `z2` sang đáy Trắng CFOP) và **Tô màu thủ công** (chạm liên tiếp 1 ô để xoay vòng 6 màu).
 
 ### 2. 🧠 Giải CFOP thực chiến + Tricks + ZBLS → ZBLL (~6 ms/solve)
 Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik** để so sánh số nước (HTM), số lần xoay cube và trick sử dụng:
@@ -222,7 +223,8 @@ RubikS/
 │   │   ├── proStars.ts         # 19 công thức Pro, 5 WR Reconstructions & 8 Fingertricks
 │   │   └── *.json              # f2l, oll, pll, coll, wv, vhls, zbls, zbll (đã xác thực)
 │   ├── scanner/
-│   │   └── colorClassifier.ts  # Chuyển đổi CIE L*a*b* & tối ưu gán 54 ô từ 6 tâm
+│   │   ├── cvDetector.ts       # CV bám khối 3×3, lọc chói specular, đo ổn định & âm chụp
+│   │   └── colorClassifier.ts  # Suy luận từ tâm, CIE L*a*b* 6 tâm & tự xoay khớp 4,096 chiều
 │   ├── solver/
 │   │   ├── crossSolver.ts      # IDA* Optimal Cross & X-Cross Solver
 │   │   ├── f2lSolver.ts        # F2L Tricks (Keyhole, Back-Slot, WV, Edge Control, ZBLS)
