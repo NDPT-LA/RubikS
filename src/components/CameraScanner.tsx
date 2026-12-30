@@ -4,8 +4,10 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Cpu,
   FlipHorizontal2,
-  Focus,
+  Grid3X3,
+  Loader2,
   Paintbrush,
   RefreshCw,
   RotateCcw,
@@ -24,19 +26,20 @@ import type { ColorCode, FaceName } from '../cube/types';
 import { validateCubeState } from '../cube/validator';
 import {
   autoDeduceOrientationAndRepair,
-  classifyAll54WithConfidence,
+  classifyAll54WithYoloFusion,
   classifyLiveRGB,
   inferFaceFromCenterRGB,
   rgbToLab,
 } from '../scanner/colorClassifier';
-import type { LAB, RGB } from '../scanner/colorClassifier';
+import type { LAB, RGB, YoloFaceHint } from '../scanner/colorClassifier';
+import { maxFrameLabDelta, playShutterBeep, sample3x3Clean } from '../scanner/cvDetector';
 import {
-  detectCubeFaceROI,
-  maxFrameLabDelta,
-  playShutterBeep,
-  sample3x3Clean,
-} from '../scanner/cvDetector';
-import type { DetectedROI } from '../scanner/cvDetector';
+  detectCubeWithYolo,
+  drawYoloOverlay,
+  getLoadedYoloInfo,
+  loadYoloSession,
+} from '../scanner/yoloDetector';
+import type { YoloSessionInfo } from '../scanner/yoloDetector';
 import { Cube3D } from './Cube3D';
 import { CubeNet2D } from './CaseDiagrams';
 
@@ -48,51 +51,72 @@ const FACE_ORDER_DISPLAY: FaceName[] = ['F', 'R', 'B', 'L', 'U', 'D'];
 const COLOR_CYCLE: ColorCode[] = ['W', 'Y', 'G', 'B', 'R', 'O'];
 
 type InputTab = 'camera' | 'scramble' | 'manual';
+type ScanEngine = 'yolo' | 'grid';
+
+function faceFromColor(color: ColorCode): FaceName {
+  for (const face of FACE_NAMES) {
+    if (CFOP_DEFAULT_CENTERS[face] === color) return face;
+  }
+  return 'F';
+}
 
 export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => {
   const [tab, setTab] = useState<InputTab>('camera');
   const [stickers, setStickers] = useState<ColorCode[]>(() => CubeState.solvedCFOP().stickers);
   const [selectedPaint, setSelectedPaint] = useState<ColorCode>('W');
 
-  // Camera & CV refs
+  // Camera & Canvas refs
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const prevRoiRef = useRef<DetectedROI | null>(null);
+
+  // Real-time tracking refs (mutated inside async RAF/timer loop without re-renders)
   const prevRgbRef = useRef<RGB[]>([]);
+  const prevColorsRef = useRef<ColorCode[]>([]);
   const stableFramesRef = useRef<number>(0);
   const cooldownUntilRef = useRef<number>(0);
-  const frameCounterRef = useRef<number>(0);
+  const yoloSessionRef = useRef<YoloSessionInfo | null>(getLoadedYoloInfo());
 
-  // Scanner settings
+  // Engine & Model loading state
+  const [scanEngine, setScanEngine] = useState<ScanEngine>('yolo');
+  const [yoloStatus, setYoloStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(() =>
+    getLoadedYoloInfo() ? 'ready' : 'idle'
+  );
+  const [yoloLoadPct, setYoloLoadPct] = useState<number>(() => (getLoadedYoloInfo() ? 100 : 0));
+  const [yoloLoadDetail, setYoloLoadDetail] = useState<string>(() =>
+    getLoadedYoloInfo() ? 'AI nhận diện sẵn sàng' : 'Chưa khởi tạo'
+  );
+  const [yoloError, setYoloError] = useState<string | null>(null);
+  const [yoloStats, setYoloStats] = useState<{
+    ms: number;
+    matched: number;
+    faceConf: number;
+    locked: boolean;
+    provider: 'webgpu' | 'wasm';
+  }>({ ms: 0, matched: 0, faceConf: 0, locked: false, provider: 'wasm' });
+
+  // Camera settings
   const [camActive, setCamActive] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
   const [mirrorView, setMirrorView] = useState(true);
-  const [cvAutoTrack, setCvAutoTrack] = useState(true);
   const [autoCapture, setAutoCapture] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [gridScalePct, setGridScalePct] = useState(52); // 34..72% when fixed reticle
+  const [gridScalePct, setGridScalePct] = useState(52); // Used in fallback Fixed Grid mode
 
   // Free-order center inference OR manually locked face (for re-scanning a specific face!)
   const [lockedFace, setLockedFace] = useState<FaceName | null>(null);
   const [detectedFace, setDetectedFace] = useState<FaceName>('F');
-  const [roiOverlay, setRoiOverlay] = useState<{
-    leftPct: number;
-    topPct: number;
-    widthPct: number;
-    heightPct: number;
-    tracked: boolean;
-    confidence: number;
-  }>({ leftPct: 24, topPct: 16, widthPct: 52, heightPct: 68, tracked: false, confidence: 0 });
 
   // Live sampling & capture progress
   const [livePreview, setLivePreview] = useState<ColorCode[]>(Array(9).fill('G'));
   const [liveRgb, setLiveRgb] = useState<RGB[]>([]);
-  const [stabilityPct, setStabilityPct] = useState(0); // 0..100% hold-still progress
+  const [liveYoloHint, setLiveYoloHint] = useState<YoloFaceHint | null>(null);
+  const [stabilityPct, setStabilityPct] = useState(0);
   const [flashSuccess, setFlashSuccess] = useState(false);
   const [cooldownActive, setCooldownActive] = useState(false);
   const [capturedFaces, setCapturedFaces] = useState<Partial<Record<FaceName, RGB[]>>>({});
+  const [capturedYoloHints, setCapturedYoloHints] = useState<Partial<Record<FaceName, YoloFaceHint>>>({});
   const [repairBanner, setRepairBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Scramble tab state
@@ -123,6 +147,31 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     return p;
   }, [capturedFaces]);
 
+  const ensureYoloLoaded = useCallback(async () => {
+    if (yoloSessionRef.current) {
+      setYoloStatus('ready');
+      setYoloLoadPct(100);
+      return yoloSessionRef.current;
+    }
+    setYoloStatus('loading');
+    setYoloError(null);
+    try {
+      const info = await loadYoloSession((pct, detail) => {
+        setYoloLoadPct(pct);
+        setYoloLoadDetail(detail);
+      });
+      yoloSessionRef.current = info;
+      setYoloStatus('ready');
+      setYoloStats((prev) => ({ ...prev, provider: info.provider }));
+      return info;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setYoloStatus('error');
+      setYoloError(`Không khởi chạy được AI nhận diện (${msg}). Bạn có thể chuyển sang Khung cố định.`);
+      return null;
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -131,10 +180,19 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     setCamActive(false);
     setStabilityPct(0);
     stableFramesRef.current = 0;
+    const ov = overlayCanvasRef.current;
+    if (ov) {
+      const ctx = ov.getContext('2d');
+      ctx?.clearRect(0, 0, ov.width, ov.height);
+    }
   }, []);
 
   const startCamera = useCallback(async () => {
     setCamError(null);
+    // Start loading YOLOv8n-OBB in parallel with camera permission prompt!
+    if (scanEngine === 'yolo' && !yoloSessionRef.current) {
+      void ensureYoloLoaded();
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -149,8 +207,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      prevRoiRef.current = null;
       stableFramesRef.current = 0;
+      prevRgbRef.current = [];
+      prevColorsRef.current = [];
       cooldownUntilRef.current = performance.now() + 900;
       setCamActive(true);
     } catch (err) {
@@ -160,20 +219,30 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       );
       setCamActive(false);
     }
-  }, []);
+  }, [scanEngine, ensureYoloLoaded]);
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
+  // If user switches back to YOLO while camera is already running, load model automatically
+  useEffect(() => {
+    if (camActive && scanEngine === 'yolo' && yoloStatus === 'idle') {
+      void ensureYoloLoaded();
+    }
+  }, [camActive, scanEngine, yoloStatus, ensureYoloLoaded]);
+
   /**
-   * Runs full 6-center CIELAB classification + 4,096-rotation Orientation & Parity Auto-Solver!
+   * Runs Dual-Fusion (YOLOv8n-OBB neural hints + 6-Center CIELAB 2-opt + 4,096-rotation Parity Solver)!
    */
   const finalizeAll6Faces = useCallback(
-    (allCaptured: Record<FaceName, RGB[]>) => {
-      const { stickers: balanced, ambiguousIndices } = classifyAll54WithConfidence(
+    (
+      allCaptured: Record<FaceName, RGB[]>,
+      allYoloHints: Partial<Record<FaceName, YoloFaceHint>>
+    ) => {
+      const repaired = classifyAll54WithYoloFusion(
         allCaptured,
+        Object.keys(allYoloHints).length > 0 ? allYoloHints : undefined,
         CFOP_DEFAULT_CENTERS
       );
-      const repaired = autoDeduceOrientationAndRepair(balanced, ambiguousIndices);
       setStickers(repaired.stickers);
       setRepairBanner({ ok: repaired.valid, text: repaired.message });
       if (soundEnabled) playShutterBeep(repaired.valid);
@@ -182,24 +251,35 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   );
 
   /**
-   * Commits a captured 9-RGB face for `targetFace` (either auto-inferred from center or manually locked).
+   * Commits a captured 9-sticker face for `targetFace` (auto-inferred from center or manually locked).
    */
   const commitFaceCapture = useCallback(
-    (targetFace: FaceName, rgbs: RGB[], classifiedPreview: ColorCode[]) => {
+    (
+      targetFace: FaceName,
+      rgbs: RGB[],
+      classifiedPreview: ColorCode[],
+      yoloHint: YoloFaceHint | null
+    ) => {
       const nextCaptured: Partial<Record<FaceName, RGB[]>> = {
         ...capturedFaces,
         [targetFace]: rgbs,
       };
+      const nextHints: Partial<Record<FaceName, YoloFaceHint>> = yoloHint
+        ? { ...capturedYoloHints, [targetFace]: yoloHint }
+        : { ...capturedYoloHints };
+
       setCapturedFaces(nextCaptured);
+      setCapturedYoloHints(nextHints);
 
       // Update live stickers immediately for instant 2D/3D visual feedback
       const fi = FACE_NAMES.indexOf(targetFace);
       const nextStickers = stickers.slice();
       for (let i = 0; i < 9; i++) {
-        nextStickers[fi * 9 + i] = i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : classifiedPreview[i];
+        nextStickers[fi * 9 + i] =
+          i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : classifiedPreview[i];
       }
 
-      // Flash + cooldown so user has smooth time to turn cube to next face!
+      // Flash + cooldown so user has smooth time to rotate Rubik to the next face
       setFlashSuccess(true);
       setTimeout(() => setFlashSuccess(false), 320);
       stableFramesRef.current = 0;
@@ -208,100 +288,220 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       setCooldownActive(true);
       setTimeout(() => setCooldownActive(false), 1450);
 
-      // Release manual re-scan lock after capturing
       if (lockedFace === targetFace) {
         setLockedFace(null);
       }
 
       const allSixReady = FACE_NAMES.every((f) => Boolean(nextCaptured[f]));
       if (allSixReady) {
-        finalizeAll6Faces(nextCaptured as Record<FaceName, RGB[]>);
+        finalizeAll6Faces(nextCaptured as Record<FaceName, RGB[]>, nextHints);
       } else {
         setStickers(nextStickers);
         if (soundEnabled) playShutterBeep(false);
       }
     },
-    [capturedFaces, stickers, lockedFace, finalizeAll6Faces, soundEnabled]
+    [capturedFaces, capturedYoloHints, stickers, lockedFace, finalizeAll6Faces, soundEnabled]
   );
 
   const manualCaptureNow = useCallback(() => {
     if (!camActive || liveRgb.length !== 9) return;
     const target = lockedFace ?? detectedFace;
-    commitFaceCapture(target, liveRgb, livePreview);
-  }, [camActive, liveRgb, lockedFace, detectedFace, commitFaceCapture, livePreview]);
+    commitFaceCapture(target, liveRgb, livePreview, liveYoloHint);
+  }, [camActive, liveRgb, lockedFace, detectedFace, commitFaceCapture, livePreview, liveYoloHint]);
 
   // =========================================================================
-  // MAIN REAL-TIME CV TRACKING + CENTER INFERENCE + HOLD-STILL AUTO-CAPTURE LOOP
+  // MAIN NON-OVERLAPPING REAL-TIME LOOP: YOLOv8n-OBB AI OR FIXED GRID FALLBACK
   // =========================================================================
   useEffect(() => {
     if (!camActive || tab !== 'camera') return;
 
-    const REQUIRED_STABLE_FRAMES = 7; // ~0.75s steady hold at ~10fps
+    let cancelled = false;
+    let timerId = 0;
 
-    const timer = window.setInterval(() => {
+    const REQUIRED_YOLO_STABLE = 5; // ~0.55–0.75s steady lock in YOLO mode
+    const REQUIRED_GRID_STABLE = 7; // ~0.75s steady lock in Manual Grid mode
+
+    const tick = async () => {
+      if (cancelled) return;
+
       const video = videoRef.current;
       const fullCanvas = fullCanvasRef.current;
-      const workCanvas = workCanvasRef.current;
-      if (!video || !fullCanvas || !workCanvas || video.readyState < 2) return;
+      const overlayCanvas = overlayCanvasRef.current;
+
+      if (!video || !fullCanvas || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        timerId = window.setTimeout(tick, 120);
+        return;
+      }
 
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      if (!vw || !vh) return;
-
-      fullCanvas.width = vw;
-      fullCanvas.height = vh;
+      if (fullCanvas.width !== vw || fullCanvas.height !== vh) {
+        fullCanvas.width = vw;
+        fullCanvas.height = vh;
+      }
       const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true });
-      if (!fullCtx) return;
-      fullCtx.drawImage(video, 0, 0, vw, vh);
-
-      // 1. Determine ROI: either CV Auto-Track OR Fixed Adjustable Grid
-      let roi: DetectedROI;
-      if (cvAutoTrack) {
-        // Run CV locator every 2nd tick (~5fps) and reuse EMA-smoothed box between ticks for silky speed
-        frameCounterRef.current++;
-        if (frameCounterRef.current % 2 === 1 || !prevRoiRef.current) {
-          const ww = 160;
-          const wh = Math.max(90, Math.round((vh / vw) * ww));
-          workCanvas.width = ww;
-          workCanvas.height = wh;
-          const wCtx = workCanvas.getContext('2d', { willReadFrequently: true });
-          if (wCtx) {
-            wCtx.drawImage(video, 0, 0, ww, wh);
-            roi = detectCubeFaceROI(wCtx, ww, wh, vw, vh, prevRoiRef.current);
-            prevRoiRef.current = roi;
-          } else {
-            const s = Math.min(vw, vh) * (gridScalePct / 100);
-            roi = { x: (vw - s) / 2, y: (vh - s) / 2, size: s, confidence: 0.8, tracked: false };
-          }
-        } else {
-          roi = prevRoiRef.current;
-        }
-      } else {
-        const s = Math.min(vw, vh) * (gridScalePct / 100);
-        roi = { x: (vw - s) / 2, y: (vh - s) / 2, size: s, confidence: 1, tracked: true };
-        prevRoiRef.current = roi;
+      if (!fullCtx) {
+        timerId = window.setTimeout(tick, 120);
+        return;
       }
 
-      // Compute overlay CSS percentages (mirroring X visually if mirrorView is ON!)
-      const rawLeftPct = (roi.x / vw) * 100;
-      const widthPct = (roi.size / vw) * 100;
-      const topPct = (roi.y / vh) * 100;
-      const heightPct = (roi.size / vh) * 100;
-      const leftPct = mirrorView ? 100 - rawLeftPct - widthPct : rawLeftPct;
-      setRoiOverlay({
-        leftPct,
-        topPct,
-        widthPct,
-        heightPct,
-        tracked: roi.tracked,
-        confidence: roi.confidence,
-      });
+      // Always draw un-mirrored physical video coordinates so cube chirality stays 100% WCA accurate!
+      fullCtx.drawImage(video, 0, 0, vw, vh);
 
-      // 2. Glare-filtered clean RGB sampling (always true physical non-mirrored coordinates!)
-      const { rgbs, avgVariance } = sample3x3Clean(fullCtx, roi.x, roi.y, roi.size);
+      // -----------------------------------------------------------------
+      // MODE A: REAL-TIME YOLOv8n-OBB OBJECT DETECTION (Hold cube anywhere!)
+      // -----------------------------------------------------------------
+      if (scanEngine === 'yolo') {
+        const sessionInfo = yoloSessionRef.current;
+        if (!sessionInfo) {
+          // Model still downloading/initializing -> clear overlay and wait smoothly
+          if (overlayCanvas) {
+            const ovCtx = overlayCanvas.getContext('2d');
+            ovCtx?.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+          }
+          timerId = window.setTimeout(tick, 150);
+          return;
+        }
+
+        try {
+          const yoloRes = await detectCubeWithYolo(sessionInfo, fullCanvas, fullCtx);
+          if (cancelled) return;
+
+          setYoloStats({
+            ms: Math.round(yoloRes.inferenceMs),
+            matched: yoloRes.matchedStickerCount,
+            faceConf: yoloRes.cubeFaceConfidence,
+            locked: yoloRes.locked,
+            provider: yoloRes.provider,
+          });
+
+          let activeFace: FaceName = lockedFace ?? detectedFace;
+          let liveCols: ColorCode[] = livePreview;
+          let rgbs: RGB[] = [];
+          let yoloHint: YoloFaceHint | null = null;
+          let alreadyDone = false;
+
+          if (yoloRes.grid && yoloRes.grid.length === 9) {
+            rgbs = yoloRes.grid.map((c) => c.rgb);
+
+            // Infer active face from center sticker: trust strong YOLO center color, else CIELAB!
+            const centerCell = yoloRes.grid[4];
+            if (!lockedFace) {
+              if (centerCell.yoloColor && centerCell.yoloConf >= 0.45) {
+                activeFace = faceFromColor(centerCell.yoloColor);
+              } else {
+                activeFace = inferFaceFromCenterRGB(centerCell.rgb, knownProtos).face;
+              }
+            } else {
+              activeFace = lockedFace;
+            }
+            setDetectedFace(activeFace);
+
+            // Fuse YOLO neural color (when confident) + CIELAB fallback per cell for crisp live preview
+            liveCols = yoloRes.grid.map((cell, idx) => {
+              if (idx === 4) return CFOP_DEFAULT_CENTERS[activeFace];
+              if (cell.yoloColor && cell.yoloConf >= 0.45) return cell.yoloColor;
+              return classifyLiveRGB(cell.rgb, knownProtos);
+            });
+
+            yoloHint = {
+              colors: yoloRes.grid.map((c) => c.yoloColor),
+              confs: yoloRes.grid.map((c) => c.yoloConf),
+            };
+
+            setLiveRgb(rgbs);
+            setLivePreview(liveCols);
+            setLiveYoloHint(yoloHint);
+
+            alreadyDone = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
+
+            // Hands-Free Auto-Capture when YOLO locks onto a steady Rubik face!
+            const now = performance.now();
+            const inCooldown = now < cooldownUntilRef.current;
+
+            if (!autoCapture || inCooldown || alreadyDone || !yoloRes.locked) {
+              stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+              setStabilityPct(
+                Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100)
+              );
+              prevRgbRef.current = rgbs;
+              prevColorsRef.current = liveCols;
+            } else {
+              const sameColors =
+                prevColorsRef.current.length === 9 &&
+                prevColorsRef.current.every((c, i) => c === liveCols[i]);
+              const labDelta = maxFrameLabDelta(prevRgbRef.current, rgbs);
+
+              if (sameColors && labDelta < 16) {
+                stableFramesRef.current = Math.min(
+                  REQUIRED_YOLO_STABLE,
+                  stableFramesRef.current + 1
+                );
+              } else if (labDelta < 11) {
+                stableFramesRef.current = Math.min(
+                  REQUIRED_YOLO_STABLE,
+                  stableFramesRef.current + 1
+                );
+              } else {
+                stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+              }
+
+              prevRgbRef.current = rgbs;
+              prevColorsRef.current = liveCols;
+
+              const pct = Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100);
+              setStabilityPct(pct);
+
+              if (stableFramesRef.current >= REQUIRED_YOLO_STABLE) {
+                commitFaceCapture(activeFace, rgbs, liveCols, yoloHint);
+              }
+            }
+          } else {
+            stableFramesRef.current = 0;
+            setStabilityPct(0);
+          }
+
+          // Render pixel-accurate YOLOv8-OBB rotated polygons directly onto overlay canvas!
+          if (overlayCanvas) {
+            const faceColor = CFOP_DEFAULT_CENTERS[activeFace];
+            drawYoloOverlay(overlayCanvas, {
+              videoW: vw,
+              videoH: vh,
+              mirrorView,
+              result: yoloRes,
+              liveColors: liveCols,
+              detectedFaceLabel: lockedFace
+                ? `Khóa: ${lockedFace}`
+                : `Tâm ${COLORS[faceColor].nameVi} (${activeFace})`,
+              detectedFaceColor: faceColor,
+              alreadyScanned: alreadyDone,
+              stabilityPct: Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100),
+            });
+          }
+        } catch (err) {
+          console.error('YOLO frame error:', err);
+        }
+
+        // Aim for snappy real-time loop (~30ms breathing room for browser paint)
+        timerId = window.setTimeout(tick, 30);
+        return;
+      }
+
+      // -----------------------------------------------------------------
+      // MODE B: FIXED ADJUSTABLE 3x3 GRID FALLBACK (Zero-ML ultra-light mode)
+      // -----------------------------------------------------------------
+      if (overlayCanvas) {
+        const ovCtx = overlayCanvas.getContext('2d');
+        ovCtx?.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      }
+
+      const size = Math.min(vw, vh) * (gridScalePct / 100);
+      const roiX = (vw - size) / 2;
+      const roiY = (vh - size) / 2;
+      const { rgbs, avgVariance } = sample3x3Clean(fullCtx, roiX, roiY, size);
       setLiveRgb(rgbs);
+      setLiveYoloHint(null);
 
-      // 3. Infer face automatically from CENTER sticker (unless user explicitly locked a face to re-scan!)
       const inferred = inferFaceFromCenterRGB(rgbs[4], knownProtos);
       const activeFace: FaceName = lockedFace ?? inferred.face;
       setDetectedFace(activeFace);
@@ -311,46 +511,47 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       );
       setLivePreview(classified);
 
-      // 4. Hands-Free Hold-Still Auto-Capture logic
       const now = performance.now();
       const inCooldown = now < cooldownUntilRef.current;
-      const alreadyScanned = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
+      const alreadyDone = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
 
-      if (!autoCapture || inCooldown || alreadyScanned) {
+      if (!autoCapture || inCooldown || alreadyDone) {
         stableFramesRef.current = 0;
         setStabilityPct(0);
         prevRgbRef.current = rgbs;
-        return;
-      }
-
-      // Require: CV sees a clean sticker face (low blur/variance) AND consecutive frames match closely in LAB!
-      const delta = maxFrameLabDelta(prevRgbRef.current, rgbs);
-      prevRgbRef.current = rgbs;
-
-      const looksLikeCube = (!cvAutoTrack || roi.tracked) && avgVariance < 36;
-      if (looksLikeCube && delta < 11.5) {
-        stableFramesRef.current = Math.min(REQUIRED_STABLE_FRAMES, stableFramesRef.current + 1);
       } else {
-        stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+        const delta = maxFrameLabDelta(prevRgbRef.current, rgbs);
+        prevRgbRef.current = rgbs;
+        if (avgVariance < 36 && delta < 11.5) {
+          stableFramesRef.current = Math.min(REQUIRED_GRID_STABLE, stableFramesRef.current + 1);
+        } else {
+          stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+        }
+        const pct = Math.round((stableFramesRef.current / REQUIRED_GRID_STABLE) * 100);
+        setStabilityPct(pct);
+        if (stableFramesRef.current >= REQUIRED_GRID_STABLE) {
+          commitFaceCapture(activeFace, rgbs, classified, null);
+        }
       }
 
-      const pct = Math.round((stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100);
-      setStabilityPct(pct);
+      timerId = window.setTimeout(tick, 100);
+    };
 
-      if (stableFramesRef.current >= REQUIRED_STABLE_FRAMES) {
-        commitFaceCapture(activeFace, rgbs, classified);
-      }
-    }, 105);
-
-    return () => window.clearInterval(timer);
+    timerId = window.setTimeout(tick, 60);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [
     camActive,
     tab,
-    cvAutoTrack,
+    scanEngine,
     gridScalePct,
     mirrorView,
     knownProtos,
     lockedFace,
+    detectedFace,
+    livePreview,
     capturedFaces,
     autoCapture,
     commitFaceCapture,
@@ -372,7 +573,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
   const handleAutoRepairNow = () => {
     if (scannedCount === 6) {
-      finalizeAll6Faces(capturedFaces as Record<FaceName, RGB[]>);
+      finalizeAll6Faces(capturedFaces as Record<FaceName, RGB[]>, capturedYoloHints);
     } else {
       const res = autoDeduceOrientationAndRepair(stickers, []);
       setStickers(res.stickers);
@@ -382,6 +583,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
   const resetAllScans = () => {
     setCapturedFaces({});
+    setCapturedYoloHints({});
     setLockedFace(null);
     setRepairBanner(null);
     setStickers(CubeState.solvedCFOP().stickers);
@@ -406,7 +608,6 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const handleStickerPaint = (idx: number) => {
     if (idx % 9 === 4) return;
     const next = stickers.slice();
-    // If clicking a sticker that ALREADY has `selectedPaint`, cycle to the next color for super-fast 1-tap fixing!
     if (next[idx] === selectedPaint) {
       const ci = COLOR_CYCLE.indexOf(next[idx]);
       next[idx] = COLOR_CYCLE[(ci + 1) % COLOR_CYCLE.length];
@@ -424,7 +625,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     stopCamera();
     const label =
       tab === 'camera'
-        ? 'Quét Camera CV'
+        ? scanEngine === 'yolo'
+          ? 'Quét Camera AI'
+          : 'Quét Camera Khung lưới'
         : tab === 'scramble'
         ? `Scramble: ${scrambleText.trim().slice(0, 32)}`
         : 'Tô màu thủ công';
@@ -435,13 +638,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const isCurrentFaceAlreadyDone =
     Boolean(capturedFaces[detectedFace]) && lockedFace !== detectedFace;
 
-  // Dynamic smart prompt shown right inside camera frame
   const livePromptText = !camActive
     ? ''
+    : scanEngine === 'yolo' && yoloStatus === 'loading'
+    ? `⏳ ${yoloLoadDetail}`
     : scannedCount === 6 && !lockedFace
-    ? '🎉 Đủ 6/6 mặt! Kiểm tra mô hình 3D bên phải hoặc bấm vào 1 mặt bên dưới để chụp lại.'
+    ? '🎉 Đủ 6/6 mặt! Kiểm tra Rubik 3D bên phải hoặc bấm vào 1 mặt bên dưới để chụp lại.'
     : cooldownActive
-    ? '✓ Đã chụp! Hãy xoay Rubik sang mặt khác chưa quét...'
+    ? '✓ Đã chụp! Xoay Rubik sang mặt khác chưa quét...'
+    : scanEngine === 'yolo' && !yoloStats.locked
+    ? '👋 Giơ cục Rubik lên trước camera ở BẤT KỲ ĐÂU — AI sẽ tự tìm mặt & 9 ô màu!'
     : isCurrentFaceAlreadyDone
     ? `✓ Mặt tâm ${COLORS[activeFaceColor].nameVi} đã quét xong — hãy xoay sang mặt còn thiếu (${missingFacesList
         .map((f) => COLORS[CFOP_DEFAULT_CENTERS[f]].nameVi)
@@ -449,8 +655,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     : stabilityPct > 15
     ? `Giữ yên mặt tâm ${COLORS[activeFaceColor].nameVi} (${lockedFace ?? detectedFace})... ${stabilityPct}%`
     : lockedFace
-    ? `Đang khóa quét lại mặt ${lockedFace} (tâm ${COLORS[CFOP_DEFAULT_CENTERS[lockedFace]].nameVi}) — giữ yên vào khung`
-    : `Đưa BẤT KỲ mặt nào chưa quét vào khung — hệ thống tự nhận từ tâm & tự chụp!`;
+    ? `Đang khóa quét lại mặt ${lockedFace} (tâm ${COLORS[CFOP_DEFAULT_CENTERS[lockedFace]].nameVi}) — giữ yên để chụp`
+    : `Đã khóa mặt tâm ${COLORS[activeFaceColor].nameVi} — giữ yên ~0.6s để tự chụp!`;
 
   return (
     <div className="space-y-5">
@@ -467,7 +673,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             }`}
           >
             <ScanLine className="w-4 h-4" />
-            Quét Camera CV (Tự nhận từ tâm)
+            Quét Camera AI
           </button>
           <button
             type="button"
@@ -519,19 +725,25 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: CV Camera / Scramble / Manual */}
+        {/* Left: YOLOv8-OBB Camera / Scramble / Manual */}
         <div className="lg:col-span-7 space-y-4">
           {tab === 'camera' && (
             <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-4 space-y-3.5">
-              {/* Top Feature Strip: Free-Order Center Inference Banner */}
+              {/* Top Engine Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0e14] border border-slate-800 rounded-xl px-3.5 py-2.5">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
-                    <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Quét tự do 6 mặt bất kỳ — CV tự suy luận từ màu tâm!</span>
+                    <Cpu className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>
+                      {scanEngine === 'yolo'
+                        ? 'Quét Rubik bằng AI — Giơ Rubik lên ở bất kỳ đâu!'
+                        : 'Chế độ Khung lưới cố định (Nhẹ máy)'}
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Không cần nhớ thứ tự hay sợ xoay ngược U/D — cứ đưa từng mặt vào khung &amp; giữ yên ~0.8s, máy tự chụp và tự xoay khớp 4,096 chiều bằng định luật Parity!
+                    {scanEngine === 'yolo'
+                      ? 'AI chạy 100% trên trình duyệt — tự phát hiện khối Rubik dù cầm nghiêng, lọc mặt hông, đọc 9 ô màu & tự xoay khớp 4,096 chiều Parity!'
+                      : 'Căn mặt Rubik vào khung 3×3 ở giữa màn hình và giữ yên ~0.8s để tự động chụp.'}
                   </p>
                 </div>
                 {scannedCount > 0 && (
@@ -546,18 +758,57 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 )}
               </div>
 
-              {/* Live Camera Viewport with Dynamic CV Tracking Box & Auto-Capture Ring */}
+              {/* YOLO Loading Progress Bar (shown while downloading/initializing 12MB ONNX model) */}
+              {scanEngine === 'yolo' && yoloStatus === 'loading' && (
+                <div className="bg-cyan-500/10 border border-cyan-500/35 rounded-xl px-3.5 py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-cyan-200">
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                      {yoloLoadDetail}
+                    </span>
+                    <span className="font-mono">{yoloLoadPct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-200"
+                      style={{ width: `${yoloLoadPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {yoloError && scanEngine === 'yolo' && (
+                <div className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span>{yoloError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setScanEngine('grid')}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-bold shrink-0 cursor-pointer"
+                  >
+                    Dùng Khung cố định
+                  </button>
+                </div>
+              )}
+
+              {/* Live Camera Viewport with Pixel-Accurate YOLOv8-OBB Overlay Canvas */}
               <div className="relative aspect-[4/3] w-full bg-[#070a10] rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
                 <video
                   ref={videoRef}
                   playsInline
                   muted
-                  className={`absolute inset-0 w-full h-full object-cover ${mirrorView ? 'scale-x-[-1]' : ''} ${
-                    camActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
+                  className={`absolute inset-0 w-full h-full object-cover ${
+                    mirrorView ? 'scale-x-[-1]' : ''
+                  } ${camActive ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
                 />
                 <canvas ref={fullCanvasRef} className="hidden" />
-                <canvas ref={workCanvasRef} className="hidden" />
+
+                {/* Live YOLOv8-OBB Rotated Bounding Box & Sticker Detection Canvas Overlay */}
+                <canvas
+                  ref={overlayCanvasRef}
+                  className={`pointer-events-none absolute inset-0 w-full h-full z-10 ${
+                    camActive && scanEngine === 'yolo' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
 
                 {/* Capture flash feedback */}
                 {flashSuccess && (
@@ -566,119 +817,73 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
                 {camActive ? (
                   <>
-                    {/* Dynamic CV-Tracked OR Fixed Adjustable 3x3 Reticle */}
-                    <div
-                      className="pointer-events-none absolute z-10 transition-[left,top,width,height] duration-100 ease-out"
-                      style={{
-                        left: `${roiOverlay.leftPct}%`,
-                        top: `${roiOverlay.topPct}%`,
-                        width: `${roiOverlay.widthPct}%`,
-                        height: `${roiOverlay.heightPct}%`,
-                      }}
-                    >
-                      {/* Top Floating Detected Center Badge right above the box */}
-                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/90 backdrop-blur-md border border-cyan-400/50 shadow-lg text-[11px] font-bold whitespace-nowrap">
-                        <span
-                          className="w-3.5 h-3.5 rounded-sm border border-white/50 shrink-0"
-                          style={{ backgroundColor: COLORS[activeFaceColor].hex }}
-                        />
-                        <span className="text-white">
-                          {lockedFace ? `Khóa: ${lockedFace}` : `Tâm ${COLORS[activeFaceColor].nameVi} (${detectedFace})`}
-                        </span>
-                        {isCurrentFaceAlreadyDone && (
-                          <span className="text-emerald-300 font-extrabold">· Đã quét ✓</span>
-                        )}
-                      </div>
-
-                      {/* 3x3 Live Color + Raw RGB Ring Grid */}
+                    {/* Fallback Fixed 3x3 Reticle (ONLY shown when user switches to Fixed Grid mode!) */}
+                    {scanEngine === 'grid' && (
                       <div
-                        className={`w-full h-full grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-2xl border-2 transition-colors shadow-[0_0_0_9999px_rgba(6,9,15,0.42)] ${
-                          stabilityPct >= 60
-                            ? 'border-emerald-400'
-                            : roiOverlay.tracked
-                            ? 'border-cyan-400'
-                            : 'border-slate-500/70 border-dashed'
-                        }`}
+                        className="pointer-events-none absolute z-10"
+                        style={{
+                          width: `${gridScalePct * 0.75}%`,
+                          aspectRatio: '1 / 1',
+                        }}
                       >
-                        {Array.from({ length: 9 }, (_, visualIdx) => {
-                          const r = Math.floor(visualIdx / 3);
-                          const c = visualIdx % 3;
-                          const sampleIdx = r * 3 + (mirrorView ? 2 - c : c);
-                          const col = livePreview[sampleIdx] ?? activeFaceColor;
-                          const rawRgb = liveRgb[sampleIdx];
-                          const rawCss = rawRgb ? `rgb(${rawRgb[0]},${rawRgb[1]},${rawRgb[2]})` : '#1e293b';
-                          const isCenter = visualIdx === 4;
-
-                          return (
-                            <div
-                              key={visualIdx}
-                              className={`relative rounded-lg border flex items-center justify-center ${
-                                isCenter ? 'border-cyan-300/90' : 'border-white/35'
-                              }`}
-                              style={{ backgroundColor: `${COLORS[col].hex}26` }}
-                            >
-                              {/* Outer ring = actual raw camera RGB, inner dot = classified color */}
+                        <div
+                          className={`w-full h-full grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-2xl border-2 shadow-[0_0_0_9999px_rgba(6,9,15,0.42)] ${
+                            stabilityPct >= 60 ? 'border-emerald-400' : 'border-cyan-400'
+                          }`}
+                        >
+                          {Array.from({ length: 9 }, (_, visualIdx) => {
+                            const r = Math.floor(visualIdx / 3);
+                            const c = visualIdx % 3;
+                            const sampleIdx = r * 3 + (mirrorView ? 2 - c : c);
+                            const col = livePreview[sampleIdx] ?? activeFaceColor;
+                            const isCenter = visualIdx === 4;
+                            return (
                               <div
-                                className="rounded-full p-[3px] shadow-md"
-                                style={{ backgroundColor: rawCss }}
+                                key={visualIdx}
+                                className={`rounded-lg border flex items-center justify-center ${
+                                  isCenter ? 'border-cyan-300' : 'border-white/35'
+                                }`}
+                                style={{ backgroundColor: `${COLORS[col].hex}28` }}
                               >
-                                <div
-                                  className={`${isCenter ? 'w-5 h-5' : 'w-4 h-4'} rounded-full border border-slate-950`}
+                                <span
+                                  className={`${
+                                    isCenter ? 'w-5 h-5' : 'w-4 h-4'
+                                  } rounded-full border-2 border-slate-950 shadow`}
                                   style={{ backgroundColor: COLORS[col].hex }}
                                 />
                               </div>
-
-                              {/* Circular SVG Stability Lock Progress Ring on Center Cell! */}
-                              {isCenter && autoCapture && stabilityPct > 0 && (
-                                <svg
-                                  className="absolute inset-0 w-full h-full -rotate-90 p-0.5"
-                                  viewBox="0 0 36 36"
-                                >
-                                  <circle
-                                    cx="18"
-                                    cy="18"
-                                    r="15"
-                                    fill="none"
-                                    stroke="rgba(16,185,129,0.22)"
-                                    strokeWidth="2.5"
-                                  />
-                                  <circle
-                                    cx="18"
-                                    cy="18"
-                                    r="15"
-                                    fill="none"
-                                    stroke="#34d399"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                    strokeDasharray={94.25}
-                                    strokeDashoffset={94.25 * (1 - stabilityPct / 100)}
-                                  />
-                                </svg>
-                              )}
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Top-left CV Status Pill */}
-                    <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-2 bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold text-cyan-200 border border-cyan-500/35">
+                    {/* Top-left AI Telemetry Pill */}
+                    <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-2 bg-slate-950/85 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold text-cyan-200 border border-cyan-500/40">
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          roiOverlay.tracked ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                          scanEngine === 'yolo'
+                            ? yoloStatus !== 'ready'
+                              ? 'bg-amber-400 animate-ping'
+                              : yoloStats.locked
+                              ? 'bg-emerald-400 animate-pulse'
+                              : 'bg-cyan-400'
+                            : 'bg-emerald-400'
                         }`}
                       />
                       <span>
-                        {cvAutoTrack
-                          ? roiOverlay.tracked
-                            ? `CV Bám khối (${Math.round(roiOverlay.confidence * 100)}%)`
-                            : 'CV đang tìm khối Rubik...'
+                        {scanEngine === 'yolo'
+                          ? yoloStatus !== 'ready'
+                            ? `Đang tải AI (${yoloLoadPct}%)`
+                            : yoloStats.locked
+                            ? `AI Đã khóa · ${yoloStats.matched}/9 ô · ${yoloStats.ms}ms`
+                            : `AI đang tìm Rubik · ${yoloStats.ms}ms`
                           : `Khung cố định (${gridScalePct}%)`}
                       </span>
                     </div>
 
                     {/* Top-right Missing Faces Pill */}
-                    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5 bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-700/80">
+                    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5 bg-slate-950/85 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-700/80">
                       <span className="text-slate-300">{scannedCount}/6</span>
                       {missingFacesList.length > 0 ? (
                         <div className="flex items-center gap-1 pl-1 border-l border-slate-700">
@@ -697,12 +902,32 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                       )}
                     </div>
 
+                    {/* Live Mini 3x3 Extracted Face HUD (bottom-right when YOLO locks onto cube!) */}
+                    {scanEngine === 'yolo' && yoloStats.locked && (
+                      <div className="pointer-events-none absolute bottom-12 right-3 z-20 bg-slate-950/88 backdrop-blur-md border border-cyan-400/45 rounded-xl p-2 shadow-xl flex flex-col items-center gap-1">
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                          Mặt {lockedFace ?? detectedFace}
+                        </span>
+                        <div className="grid grid-cols-3 gap-0.5">
+                          {livePreview.map((col, idx) => (
+                            <span
+                              key={idx}
+                              className={`w-4 h-4 rounded-[3px] border ${
+                                idx === 4 ? 'border-cyan-300' : 'border-black/40'
+                              }`}
+                              style={{ backgroundColor: COLORS[col].hex }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Bottom Dynamic Smart Status Bar */}
                     <div className="pointer-events-none absolute bottom-2.5 inset-x-3 z-20 flex justify-center">
                       <div
                         className={`px-3.5 py-1.5 rounded-full backdrop-blur-md border text-[11px] font-bold shadow-lg text-center ${
                           cooldownActive || scannedCount === 6
-                            ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200'
+                            ? 'bg-emerald-950/88 border-emerald-400/50 text-emerald-200'
                             : stabilityPct > 15
                             ? 'bg-cyan-950/90 border-cyan-400/60 text-cyan-100'
                             : 'bg-slate-950/85 border-slate-700/80 text-slate-200'
@@ -715,25 +940,25 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 ) : (
                   /* Camera OFF Hero Launch State */
                   <div className="relative z-10 text-center px-6 py-8 space-y-4 max-w-md">
-                    <div className="flex items-center justify-center gap-3">
+                    <div className="flex items-center justify-center">
                       <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shadow-lg shadow-cyan-500/10">
-                        <ScanLine className="w-7 h-7" />
+                        <Cpu className="w-7 h-7" />
                       </div>
                     </div>
                     <div className="space-y-1.5">
                       <p className="text-base font-extrabold text-white">
-                        Quét Rubik Rảnh Tay bằng Computer Vision
+                        Nhận diện Rubik bằng AI trực tiếp trên trình duyệt
                       </p>
                       <p className="text-xs text-slate-400 leading-relaxed">
-                        Chỉ cần cầm Rubik đưa lần lượt <strong>6 mặt bất kỳ</strong> vào camera và giữ yên <strong>0.8 giây</strong>. Hệ thống tự bám khối, tự nhận diện mặt từ viên tâm, tự chụp và tự xoay khớp chiều bằng CIELAB + định luật Parity!
+                        Không cần canh khung cố định! Chỉ cần <strong>giơ cục Rubik lên trước camera ở bất kỳ vị trí nào</strong> — AI sẽ tự vẽ khung bám theo khối Rubik dù cầm nghiêng, đọc 9 ô màu, tự nhận mặt từ tâm và tự chụp!
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
                       <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-200">
-                        🤖 CV Bám khối 3×3
+                        🧠 AI tự nhận diện khối
                       </span>
                       <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
-                        ⚡ Tự chụp khi giữ yên
+                        📐 Bám khối xoay nghiêng
                       </span>
                       <span className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-200">
                         🪄 Tự xoay khớp 4,096 chiều
@@ -750,13 +975,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                       className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-cyan-500/25 transition-all cursor-pointer"
                     >
                       <Camera className="w-4 h-4" />
-                      Bật Camera CV ngay
+                      Bật Camera AI
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Clean Camera & CV Controls Toolbar */}
+              {/* Clean Camera & Engine Controls Toolbar */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -765,7 +990,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                         <button
                           type="button"
                           onClick={manualCaptureNow}
-                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer"
+                          disabled={liveRgb.length !== 9}
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           Chụp ngay ({lockedFace ?? detectedFace})
@@ -790,17 +1016,27 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                       </button>
                     )}
 
+                    {/* Engine Toggle: YOLOv8-OBB AI vs Fixed Grid */}
                     <button
                       type="button"
-                      onClick={() => setCvAutoTrack((v) => !v)}
+                      onClick={() => setScanEngine((e) => (e === 'yolo' ? 'grid' : 'yolo'))}
                       className={`flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
-                        cvAutoTrack
+                        scanEngine === 'yolo'
                           ? 'bg-cyan-500/15 border-cyan-500/45 text-cyan-200'
-                          : 'bg-[#0b0e14] border-slate-800 text-slate-400'
+                          : 'bg-[#0b0e14] border-slate-700 text-slate-300'
                       }`}
                     >
-                      <Focus className="w-3.5 h-3.5" />
-                      CV Bám khối: {cvAutoTrack ? 'BẬT' : 'TẮT'}
+                      {scanEngine === 'yolo' ? (
+                        <>
+                          <Cpu className="w-3.5 h-3.5" />
+                          AI Tự nhận
+                        </>
+                      ) : (
+                        <>
+                          <Grid3X3 className="w-3.5 h-3.5" />
+                          Khung cố định
+                        </>
+                      )}
                     </button>
 
                     <button
@@ -835,16 +1071,22 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                       title="Âm thanh chụp tách khi tự khóa mặt"
                       className="p-2 rounded-xl bg-[#0b0e14] border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
                     >
-                      {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                      {soundEnabled ? (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   </div>
                 </div>
 
-                {/* Adjustable Reticle Size Slider (shown when Fixed Grid mode is selected!) */}
-                {!cvAutoTrack && (
+                {/* Adjustable Reticle Size Slider (shown ONLY in Fixed Grid fallback mode!) */}
+                {scanEngine === 'grid' && (
                   <div className="flex items-center gap-3 bg-[#0b0e14] border border-slate-800 rounded-xl px-3.5 py-2 text-xs">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span className="text-slate-400 font-semibold whitespace-nowrap">Cỡ khung lưới:</span>
+                    <span className="text-slate-400 font-semibold whitespace-nowrap">
+                      Cỡ khung lưới:
+                    </span>
                     <input
                       type="range"
                       min={32}
@@ -900,7 +1142,6 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                             : 'bg-[#0b0e14] border-slate-800 hover:border-slate-700'
                         }`}
                       >
-                        {/* Mini 3x3 grid preview */}
                         <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded bg-slate-950 border border-slate-800">
                           {Array.from({ length: 9 }, (_, i) => (
                             <span
@@ -945,7 +1186,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
           {tab === 'scramble' && (
             <div className="bg-[#111622] border border-slate-800/90 rounded-2xl p-5 space-y-4">
               <div>
-                <h3 className="text-base font-bold text-slate-100">Nhập công thức Scramble thực tế</h3>
+                <h3 className="text-base font-bold text-slate-100">
+                  Nhập công thức Scramble thực tế
+                </h3>
                 <p className="text-xs text-slate-400 mt-1">
                   Dán scramble từ csTimer / WCA hoặc tạo scramble ngẫu nhiên để nghiệm lời giải CFOP, X-Cross, Keyhole &amp; ZBLL!
                 </p>
@@ -967,7 +1210,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                   className="rounded accent-cyan-500"
                 />
                 <span>
-                  Scramble chuẩn WCA (Trắng trên U, Xanh lá trước F → tự lật <code className="text-cyan-300">z2</code> sang đáy Trắng để giải CFOP)
+                  Scramble chuẩn WCA (Trắng trên U, Xanh lá trước F → tự lật{' '}
+                  <code className="text-cyan-300">z2</code> sang đáy Trắng để giải CFOP)
                 </span>
               </label>
 

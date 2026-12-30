@@ -2,14 +2,15 @@
 
 # RUBIKS
 
-**3×3 Rubik's Cube Camera Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · Pro Stars Fingertricks & WCA AI Battle Arena.**
+**3×3 Rubik's Cube YOLOv8-OBB AI Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · Pro Stars Fingertricks & WCA AI Battle Arena.**
 
-Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB từ 6 tâm), giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Easy (~32s) đến 👑 Difficulty: Asian (~4.0s)**!
+Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (ONNX WebGPU/WASM ~10ms/frame)** tự phát hiện khối xoay nghiêng &amp; đọc 9 ô màu kết hợp cân bằng CIELAB + tự xoay khớp 4,096 chiều Parity, giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Easy (~32s) đến 👑 Difficulty: Asian (~4.0s)**!
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B.svg)](LICENSE)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)
 ![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![YOLOv8n-OBB ONNX](https://img.shields.io/badge/YOLOv8n--OBB-ONNX_WebGPU%2FWASM-10B981)
 ![Three.js](https://img.shields.io/badge/Three.js-WebGL_3D-000000?logo=threedotjs&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Verified Algs](https://img.shields.io/badge/Algorithms-992_Verified_100%25-10B981)
@@ -28,32 +29,32 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/images/preview-scanner-cv.png" alt="Quét Rubik rảnh tay bằng Computer Vision tự nhận từ tâm & tự xoay khớp 4,096 chiều" width="100%">
-      <p align="center"><sub><b>🤖 Quét Camera CV Rảnh Tay (Tự nhận từ tâm)</b> — Tự bám khối Rubik 3×3, tự chụp khi giữ yên 0.8s, quét tự do 6 mặt bất kỳ &amp; tự suy luận khớp chiều 4,096 hướng bằng CIELAB + Parity trong 0.38ms!</sub></p>
+      <img src="docs/images/preview-scanner-ai.png" alt="Quét Camera AI trực tiếp trên trình duyệt" width="100%">
+      <p align="center"><sub><b>🧠 Quét Camera AI (100% trình duyệt)</b> — Giơ cục Rubik lên bất kỳ vị trí nào trước webcam: AI tự tìm mặt xoay nghiêng, lọc mặt hông, tự chụp rảnh tay &amp; tự xoay khớp 4,096 chiều Parity!</sub></p>
     </td>
+    <td width="50%">
+      <img src="docs/images/preview-yolo-obb-detect.png" alt="Kiểm chứng trực tiếp YOLOv8n-OBB chạy WebGPU 9.4ms trên Rubik thẳng và nghiêng +20°" width="100%">
+      <p align="center"><sub><b>📐 Live YOLOv8n-OBB Inference (WebGPU · 9.4–12.7 ms)</b> — Khung OBB ôm khít mặt Rubik cả góc thẳng <code>0°</code> lẫn nghiêng <code>+20°</code> có mặt hông, khớp chính xác 9/9 ô màu.</sub></p>
+    </td>
+  </tr>
+  <tr>
     <td width="50%">
       <img src="docs/images/preview-solver.png" alt="Giải CFOP Tricks & ZBLS → ZBLL song song 5 chế độ" width="100%">
       <p align="center"><sub><b>Phân tích CFOP Tricks &amp; ZBLS → ZBLL</b> — So sánh trực tiếp 5 chế độ (2-Look / Full / Tricks / COLL / ZBLL), phát 3D từng nước, tô màu trigger &amp; giải thích trick.</sub></p>
     </td>
-  </tr>
-  <tr>
     <td width="50%">
       <img src="docs/images/preview-library.png" alt="Thư viện 992 công thức F2L OLL PLL ZBLS ZBLL & Setup chuẩn" width="100%">
       <p align="center"><sub><b>Thư viện 992 Công thức &amp; Cách Setup</b> — Sơ đồ SVG sắc nét (PLL có mũi tên hoán vị góc/cạnh), công thức Setup chuẩn +AUF, chu kỳ lặp tự hồi &amp; mô phỏng 3D.</sub></p>
     </td>
+  </tr>
+  <tr>
     <td width="50%">
       <img src="docs/images/preview-trainer.png" alt="Trình tạo Combo 1-Setup F2L → OLL → PLL & ZBLS → ZBLL" width="100%">
       <p align="center"><sub><b>WCA Timer &amp; Trình tạo Combo 1-Setup</b> — Tự sinh 1 chuỗi Setup duy nhất từ cục đã giải cho combo nối nhịp <code>F2L → OLL → PLL</code>, <code>ZBLS → ZBLL</code>, kèm giáo án luyện tập.</sub></p>
     </td>
-  </tr>
-  <tr>
     <td width="50%">
       <img src="docs/images/preview-pro-algs.png" alt="Công thức Tủ & Fingertricks của Yiheng Wang, Xuanyi Geng, Tymon, Max Park, Ruihang Xu" width="100%">
       <p align="center"><sub><b>Sao &amp; Fingertricks Pro</b> — 19 công thức meta hiện đại (RUD V/G-Perm, RUS S-Slice U-Perm, Wide <code>f R f'</code>, ZBLL WR) kèm hướng dẫn từng ngón tay &amp; 3D Lab.</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/images/preview-battle.png" alt="Đấu Giải Rubik vs AI Bo5 Chung kết Difficulty: Asian" width="100%">
-      <p align="center"><sub><b>⚔️ Đấu Giải Rubik vs AI (Bo3 · Bo5 · WCA Ao5)</b> — Bảng đấu 5 lượt chuẩn giải, 6 đối thủ AI từ Easy (~32s) đến <b>👑 Difficulty: Asian (~4.0s)</b>.</sub></p>
     </td>
   </tr>
 </table>
@@ -95,11 +96,11 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 
 ## Tính năng nổi bật
 
-### 1. 📷 Quét Rubik Rảnh Tay bằng Computer Vision (Tự nhận từ tâm + CIELAB + Parity)
-- **Quét tự do 6 mặt bất kỳ (Free-Order Center Inference)**: Không cần nhớ thứ tự mặt hay lo xoay ngược mặt `U/D` — CV đọc **viên tâm** để tự biết bạn đang giơ mặt nào (`F/R/B/L/U/D`) và hiển thị các mặt còn thiếu.
-- **Tự bám khối 3×3 + Chụp rảnh tay (CV Auto-Track & Hold-Still Auto-Capture)**: Khung lưới tự trượt bám theo khối Rubik (hoặc chuyển sang khung cố định có thanh chỉnh cỡ `32%–72%`). Chỉ cần giữ yên ~0.8 giây → vòng tròn khóa xanh chạy đủ 100% → tự chụp kèm tiếng tách &amp; thời gian nghỉ 1.4s để bạn xoay sang mặt kế tiếp không cần chạm bàn phím!
-- **Lọc chói đèn + Tự cân bằng màu CIELAB 6 tâm**: Tự loại bỏ 20% pixel chói sáng (specular glare) và 15% viền đen tối trong từng ô, dùng **6 ô tâm thực tế** chuẩn hóa không gian **CIE L\*a\*b\*** + tối ưu phân bổ đúng 9 ô/màu (*2-opt swap*).
-- **Tự suy luận khớp chiều 4,096 hướng & Tự sửa lỗi Parity (`0.38 ms`)**: Ngay khi đủ 6 mặt, bộ giải tổ hợp tự kiểm tra toàn bộ $4^6 = 4,096$ tổ hợp xoay `0°/90°/180°/270°` của từng mặt + tự phát hiện/sửa 1 cặp màu nghi ngờ (Đỏ↔Cam, Trắng↔Vàng) bằng 3 định luật Parity vật lý — khôi phục đúng 100% cục Rubik thật dù bạn nghiêng mặt nào!
+### 1. 🧠 Quét Rubik Bằng Camera AI (100% Trình Duyệt — Không Cần Backend)
+- **Giơ Rubik lên ở bất kỳ đâu trước Webcam**: Chạy trực tiếp mạng neural **YOLOv8n-OBB (`480×480`, 12 MB ONNX)** ngay trên trình duyệt bằng **ONNX Runtime Web** (`WebGPU` ~9–15 ms/frame, tự động fallback về `WASM SIMD` nếu thiết bị không có WebGPU — không cần cài Python/PyTorch/server!).
+- **Phát hiện 8 lớp OBB & Lọc mặt hông 3D**: Model nhận diện đồng thời **`cube_face`**, **`side_face`** và **6 màu sticker (`W/Y/G/B/R/O`)**, kết hợp thuật toán **ước lượng góc nghiêng lưới 3×3 (4-fold nearest-neighbor lattice)** giúp khung OBB ôm khít mặt Rubik ngay cả khi cầm nghiêng `±45°` và tự động loại bỏ các ô màu ở mặt hông!
+- **Quét tự do 6 mặt bất kỳ + Chụp rảnh tay (Hands-Free Auto-Capture)**: AI tự biết mặt nào (`F/R/B/L/U/D`) từ màu viên tâm; chỉ cần giữ yên ~0.6 giây → thanh tiến độ xanh dưới khung YOLO chạy đủ 100% → tự chụp kèm tiếng tách &amp; nghỉ 1.4s để bạn xoay sang mặt kế tiếp. Có sẵn nút chuyển nhanh sang **Khung cố định** cho máy cấu hình thấp.
+- **Dual-Fusion YOLOv8 + CIELAB 6 tâm + Tự xoay khớp 4,096 chiều Parity (`0.49 ms`)**: Kết hợp xác suất màu từ YOLOv8 với không gian **CIE L\*a\*b\*** chuẩn hóa từ 6 tâm thực tế (lọc chói specular + tối ưu *2-opt swap* đúng 9 ô/màu), sau đó tự duyệt toàn bộ $4^6 = 4,096$ tổ hợp xoay `0°/90°/180°/270°` + tự sửa 1 cặp màu nghi ngờ theo 3 định luật Parity WCA — khôi phục chính xác 100% trạng thái Rubik thật!
 - Hỗ trợ bổ sung **Nhập / Random Scramble WCA** (tự động lật `z2` sang đáy Trắng CFOP) và **Tô màu thủ công** (chạm liên tiếp 1 ô để xoay vòng 6 màu).
 
 ### 2. 🧠 Giải CFOP thực chiến + Tricks + ZBLS → ZBLL (~6 ms/solve)
@@ -208,7 +209,9 @@ Toàn bộ cơ sở dữ liệu trong [`src/data/`](src/data/) được biên d�
 
 ```text
 RubikS/
-├── docs/images/                # Hero banner 3D, Banner Độ Khó Châu Á & 9 ảnh preview thực tế
+├── docs/images/                # Hero banner 3D, Banner Difficulty: Asian & 10 ảnh preview thực tế
+├── public/models/
+│   └── rubik-yolov8-obb.onnx   # Trọng số YOLOv8n-OBB 8-class (480×480, 12MB) chạy ONNX Runtime Web
 ├── scripts/
 │   └── build_alg_db.ts         # Script biên dịch & xác thực toán học 992 công thức
 ├── src/
@@ -223,8 +226,9 @@ RubikS/
 │   │   ├── proStars.ts         # 19 công thức Pro, 5 WR Reconstructions & 8 Fingertricks
 │   │   └── *.json              # f2l, oll, pll, coll, wv, vhls, zbls, zbll (đã xác thực)
 │   ├── scanner/
-│   │   ├── cvDetector.ts       # CV bám khối 3×3, lọc chói specular, đo ổn định & âm chụp
-│   │   └── colorClassifier.ts  # Suy luận từ tâm, CIE L*a*b* 6 tâm & tự xoay khớp 4,096 chiều
+│   │   ├── yoloDetector.ts     # YOLOv8n-OBB ONNX (WebGPU/WASM), lattice OBB tilt & overlay renderer
+│   │   ├── cvDetector.ts       # Lọc chói specular, đo độ ổn định tự chụp & âm chụp WebAudio
+│   │   └── colorClassifier.ts  # Dual-Fusion YOLO+CIELAB 6 tâm & tự xoay khớp 4,096 chiều Parity
 │   ├── solver/
 │   │   ├── crossSolver.ts      # IDA* Optimal Cross & X-Cross Solver
 │   │   ├── f2lSolver.ts        # F2L Tricks (Keyhole, Back-Slot, WV, Edge Control, ZBLS)
@@ -311,4 +315,5 @@ Kết quả stress-test tự động trên 200 lần giải ngẫu nhiên (40 sc
 
 - Dự án phát hành theo giấy phép **MIT** (xem tệp [`LICENSE`](LICENSE)).
 - Các tập công thức speedcubing (F2L, OLL, PLL, COLL, WVLS, VHLS, ZBLS, ZBLL) được tổng hợp, làm sạch và kiểm chứng toán học 100% từ nguồn mở MIT của [tao-yu/Alg-Trainer](https://github.com/tao-yu/Alg-Trainer).
+- Trọng số mô hình nhận diện **YOLOv8n-OBB** (`public/models/rubik-yolov8-obb.onnx`) sử dụng từ dự án mã nguồn mở giấy phép MIT [ThatLinuxGuyYouKnow/rubik-ar](https://github.com/ThatLinuxGuyYouKnow/rubik-ar), chạy trực tiếp trên trình duyệt qua [ONNX Runtime Web](https://onnxruntime.ai/).
 - Tư liệu tái hiện 5 lời giải kỷ lục thi đấu chính thức (WR/ER) tham khảo từ cơ sở dữ liệu cộng đồng [reco.nz](https://reco.nz) và đã kiểm chứng giải đúng 100% qua Cube Engine.

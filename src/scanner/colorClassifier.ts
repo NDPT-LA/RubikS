@@ -252,6 +252,184 @@ export function classifyAll54Balanced(
   return classifyAll54WithConfidence(rawSamples, expectedCenters).stickers;
 }
 
+export interface YoloFaceHint {
+  colors: Array<ColorCode | null>;
+  confs: number[];
+}
+
+/**
+ * Dual-Fusion 54-Sticker Classifier combining:
+ *   1) YOLOv8n-OBB neural-network sticker color predictions + confidences
+ *   2) 6-center room-calibrated CIELAB distance + global 9-per-color 2-opt balancing
+ *   3) 4,096-rotation Orientation & Parity Auto-Solver!
+ */
+export function classifyAll54WithYoloFusion(
+  rawSamples: Record<FaceName, RGB[]>,
+  yoloHints?: Partial<Record<FaceName, YoloFaceHint>>,
+  expectedCenters: Record<FaceName, ColorCode> = CFOP_DEFAULT_CENTERS
+): AutoRepairResult {
+  const colors: ColorCode[] = ['W', 'Y', 'G', 'B', 'R', 'O'];
+
+  // Stage A: If YOLO directly predicted all 48 non-center stickers with exact 9-per-color counts,
+  // try validating/orienting YOLO's direct neural predictions first!
+  if (yoloHints) {
+    const direct: ColorCode[] = new Array(54);
+    const counts: Record<ColorCode, number> = { W: 0, Y: 0, G: 0, B: 0, R: 0, O: 0 };
+    const lowConfList: Array<{ index: number; first: ColorCode; second: ColorCode; margin: number }> = [];
+    let allPresent = true;
+
+    FACE_NAMES.forEach((f, fi) => {
+      const hint = yoloHints[f];
+      for (let i = 0; i < 9; i++) {
+        const idx = fi * 9 + i;
+        if (i === 4) {
+          direct[idx] = expectedCenters[f];
+          counts[direct[idx]]++;
+        } else {
+          const yc = hint?.colors[i] ?? null;
+          if (!yc) {
+            allPresent = false;
+          } else {
+            direct[idx] = yc;
+            counts[yc]++;
+            lowConfList.push({
+              index: idx,
+              first: yc,
+              second: yc,
+              margin: (hint?.confs[i] ?? 0.5) * 100,
+            });
+          }
+        }
+      }
+    });
+
+    const balanced9 = allPresent && colors.every((c) => counts[c] === 9);
+    if (balanced9) {
+      lowConfList.sort((a, b) => a.margin - b.margin);
+      const directResult = autoDeduceOrientationAndRepair(direct, lowConfList.slice(0, 12));
+      if (directResult.valid) {
+        return {
+          ...directResult,
+          message: directResult.repaired
+            ? directResult.message.replace('✨ CV', '🧠 AI')
+            : '🧠 AI nhận diện khớp 54/54 ô chuẩn Parity ngay lập tức!',
+        };
+      }
+    }
+  }
+
+  // Stage B: YOLO-prior-boosted 6-center room-calibrated CIELAB 2-opt balanced solver!
+  const protoLab: Record<ColorCode, LAB> = { ...DEFAULT_PROTOTYPES };
+  for (const f of FACE_NAMES) {
+    const faceRgb = rawSamples[f];
+    if (faceRgb && faceRgb[4]) {
+      protoLab[expectedCenters[f]] = rgbToLab(faceRgb[4]);
+    }
+  }
+
+  const labs: LAB[] = new Array(54);
+  const result: ColorCode[] = new Array(54);
+  const nonCenterIndices: number[] = [];
+
+  FACE_NAMES.forEach((f, fi) => {
+    const arr = rawSamples[f];
+    for (let i = 0; i < 9; i++) {
+      const idx = fi * 9 + i;
+      labs[idx] = arr && arr[i] ? rgbToLab(arr[i]) : protoLab[expectedCenters[f]];
+      if (i === 4) {
+        result[idx] = expectedCenters[f];
+      } else {
+        nonCenterIndices.push(idx);
+      }
+    }
+  });
+
+  // Build fused cost matrix: CIELAB distance minus neural YOLO confidence bonus (up to -16 ΔE)
+  const costMat: number[][] = labs.map((lab, idx) => {
+    const f = FACE_NAMES[Math.floor(idx / 9)];
+    const cell = idx % 9;
+    const hint = yoloHints?.[f];
+    const yc = hint?.colors[cell] ?? null;
+    const yConf = hint?.confs[cell] ?? 0;
+
+    return colors.map((c) => {
+      const baseDist = Math.sqrt(labDistSq(lab, protoLab[c]));
+      const yoloBonus = yc === c && yConf >= 0.35 ? 16 * yConf : 0;
+      return Math.max(0, baseDist - yoloBonus);
+    });
+  });
+
+  const remaining: Record<ColorCode, number> = { W: 8, Y: 8, G: 8, B: 8, R: 8, O: 8 };
+  const scored = nonCenterIndices.map((idx) => {
+    const sorted = colors
+      .map((c, ci) => ({ c, d: costMat[idx][ci] }))
+      .sort((a, b) => a.d - b.d);
+    return { idx, sorted, margin: sorted[1].d - sorted[0].d };
+  });
+
+  scored.sort((a, b) => b.margin - a.margin);
+  for (const item of scored) {
+    for (const opt of item.sorted) {
+      if (remaining[opt.c] > 0) {
+        result[item.idx] = opt.c;
+        remaining[opt.c]--;
+        break;
+      }
+    }
+  }
+
+  const colorToIdx: Record<ColorCode, number> = { W: 0, Y: 1, G: 2, B: 3, R: 4, O: 5 };
+  let improved = true;
+  let guard = 0;
+  while (improved && guard < 30) {
+    improved = false;
+    guard++;
+    for (let a = 0; a < nonCenterIndices.length; a++) {
+      const i = nonCenterIndices[a];
+      const ci = colorToIdx[result[i]];
+      for (let b = a + 1; b < nonCenterIndices.length; b++) {
+        const j = nonCenterIndices[b];
+        const cj = colorToIdx[result[j]];
+        if (ci === cj) continue;
+        if (costMat[i][cj] + costMat[j][ci] + 0.05 < costMat[i][ci] + costMat[j][cj]) {
+          const tmp = result[i];
+          result[i] = result[j];
+          result[j] = tmp;
+          improved = true;
+        }
+      }
+    }
+  }
+
+  const ambiguousIndices = scored
+    .slice()
+    .sort((a, b) => a.margin - b.margin)
+    .slice(0, 12)
+    .map((item) => ({
+      index: item.idx,
+      first: result[item.idx],
+      second: item.sorted[0].c === result[item.idx] ? item.sorted[1].c : item.sorted[0].c,
+      margin: item.margin,
+    }));
+
+  const repaired = autoDeduceOrientationAndRepair(result, ambiguousIndices);
+  if (repaired.valid) {
+    return {
+      ...repaired,
+      message: repaired.repaired
+        ? repaired.message.replace('✨ CV', '🧠 AI')
+        : '🧠 AI đồng bộ 54/54 ô màu hoàn hảo!',
+    };
+  }
+
+  // Stage C: Pure CIELAB fallback (just in case YOLO had unusual lighting bias)
+  const pure = classifyAll54WithConfidence(rawSamples, expectedCenters);
+  const pureRepaired = autoDeduceOrientationAndRepair(pure.stickers, pure.ambiguousIndices);
+  if (pureRepaired.valid) return pureRepaired;
+
+  return repaired;
+}
+
 /**
  * Rotates a 9-sticker face array clockwise by `turns` (0, 1, 2, or 3 quarter-turns).
  */

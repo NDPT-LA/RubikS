@@ -26,3 +26,8 @@ Algorithm Data Attribution:
 Verified speedcubing algorithm sets (F2L, OLL, PLL, COLL, WVLS, VHLS, ZBLS, ZBLL)
 are derived from the MIT-licensed tao-yu/Alg-Trainer repository
 (Copyright (c) 2017-2021 Tao Yu).
+
+Pretrained YOLOv8n-OBB Weights Attribution:
+The pretrained Rubik's Cube YOLOv8n-OBB ONNX detection weights
+(public/models/rubik-yolov8-obb.onnx) are sourced from the MIT-licensed
+ThatLinuxGuyYouKnow/rubik-ar repository (Copyright (c) 2026 rubik-ar contributors).
