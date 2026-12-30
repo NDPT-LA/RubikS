@@ -5,6 +5,7 @@ import {
   Camera,
   Cpu,
   Dumbbell,
+  Hand,
   NotebookPen,
   Star,
   Swords,
@@ -21,16 +22,18 @@ import { TrainerStudio } from './components/TrainerStudio';
 import { SolveNotebook } from './components/SolveNotebook';
 import { ProStarsStudio } from './components/ProStarsStudio';
 import { AIBattleArena } from './components/AIBattleArena';
+import { FingertrickStudio } from './components/FingertrickStudio';
 import { PRO_SIGNATURE_ALGS } from './data/proStars';
 import type { AIDifficultyId } from './solver/aiOpponents';
 
-type AppTab = 'scan' | 'solve' | 'library' | 'trainer' | 'pro' | 'battle' | 'notebook';
+type AppTab = 'scan' | 'solve' | 'library' | 'trainer' | 'fingertricks' | 'pro' | 'battle' | 'notebook';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
   { id: 'scan', label: 'Quét Cam', shortLabel: 'Cam', icon: <Camera className="w-3.5 h-3.5" /> },
   { id: 'solve', label: 'Giải CFOP', shortLabel: 'CFOP', icon: <Cpu className="w-3.5 h-3.5" /> },
   { id: 'library', label: `Thư viện (${ALG_COUNTS.TOTAL})`, shortLabel: 'Thư viện', icon: <BookOpen className="w-3.5 h-3.5" /> },
   { id: 'trainer', label: 'Luyện tập', shortLabel: 'Luyện', icon: <Dumbbell className="w-3.5 h-3.5" /> },
+  { id: 'fingertricks', label: 'Fingertrick', shortLabel: 'Ngón', icon: <Hand className="w-3.5 h-3.5" /> },
   { id: 'pro', label: 'Sao & Tricks', shortLabel: 'Sao', icon: <Star className="w-3.5 h-3.5" /> },
   { id: 'battle', label: 'Đấu AI', shortLabel: 'Đấu AI', icon: <Swords className="w-3.5 h-3.5" /> },
   { id: 'notebook', label: 'Nhật ký', shortLabel: 'Nhật ký', icon: <NotebookPen className="w-3.5 h-3.5" /> },
@@ -170,6 +173,31 @@ export default function App() {
     });
   };
 
+  const handleSetFingertrickMastery = (lessonId: string, level: MasteryLevel) => {
+    setProgress((prev) => ({
+      ...prev,
+      fingertrickMastery: { ...prev.fingertrickMastery, [lessonId]: level },
+    }));
+  };
+
+  const handleRecordDrillResult = (drillId: string, tps: number, ms: number) => {
+    setProgress((prev) => {
+      const cur = prev.drillStats[drillId];
+      const isBest = !cur || tps > cur.bestTps;
+      return {
+        ...prev,
+        drillStats: {
+          ...prev.drillStats,
+          [drillId]: {
+            bestTps: isBest ? tps : cur.bestTps,
+            bestMs: isBest ? ms : Math.min(cur.bestMs, ms),
+            attempts: (cur?.attempts ?? 0) + 1,
+          },
+        },
+      };
+    });
+  };
+
   const handleOpenSavedSolve = (rec: SavedSolveRecord) => {
     setActiveCube(new CubeState(rec.initialStickers));
     setActiveSource(rec.sourceLabel);
@@ -269,6 +297,15 @@ export default function App() {
             onRecordCaseTime={handleRecordCaseTime}
             onSetMastery={handleSetMastery}
             onInspectCase={handleInspectCase}
+          />
+        )}
+
+        {tab === 'fingertricks' && (
+          <FingertrickStudio
+            fingertrickMastery={progress.fingertrickMastery}
+            drillStats={progress.drillStats}
+            onSetFingertrickMastery={handleSetFingertrickMastery}
+            onRecordDrillResult={handleRecordDrillResult}
           />
         )}
 

@@ -2,9 +2,9 @@
 
 # RUBIKS
 
-**3×3 Rubik's Cube YOLOv8-OBB AI Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · Pro Stars Fingertricks & WCA AI Battle Arena.**
+**3×3 Rubik's Cube AI Scanner · Pro CFOP + ZBLS/ZBLL Solver · 992-Alg Setup Trainer · 🖐️ Interactive 10-Finger Fingertrick Academy · Pro Stars & WCA AI Battle Arena.**
 
-Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (ONNX WebGPU/WASM ~10ms/frame)** tự phát hiện khối xoay nghiêng &amp; đọc 9 ô màu kết hợp cân bằng CIELAB + tự xoay khớp 4,096 chiều Parity, giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Easy (~32s) đến 👑 Difficulty: Asian (~4.0s)**!
+Giơ cục Rubik thật lên trước Webcam để **AI 2 tầng (ONNX WebGPU/WASM ~19–27ms/frame)** tự phát hiện khối xoay nghiêng, chống nhầm mọi logo hãng trên tâm Trắng &amp; đọc 9 ô màu chuẩn hóa CIELAB + tự xoay khớp 4,096 chiều Parity, giải tức thì (~6 ms) theo phong cách Speedcubing tích hợp **X-Cross, Keyhole, Back-Slot 0-Rotation, Winter Variation, Edge Control, ZBLS & 1-Look ZBLL**, học **20 kỹ thuật Fingertrick với mô phỏng 2 bàn tay 10 ngón đồng bộ 3D + máy tự phân tích Regrip + Metronome đo TPS**, luyện **992 công thức + 19 công thức Pro meta & 5 WR 3D Reconstructions**, và **đấu giải trực tiếp Bo3 / Bo5 / WCA Ao5 với 6 cấp độ AI từ Easy (~32s) đến 👑 Difficulty: Asian (~4.0s)**!
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B.svg)](LICENSE)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -16,7 +16,7 @@ Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (
 ![Verified Algs](https://img.shields.io/badge/Algorithms-992_Verified_100%25-10B981)
 ![AI Arena](https://img.shields.io/badge/AI_Battle-Bo3%20%7C%20Bo5%20%7C%20WCA_Ao5-F43F5E)
 
-[Previews](#previews) · [Tính năng](#tính-năng-nổi-bật) · [Sao & Fingertricks](#5--sao--fingertricks-pro-yiheng-wang--xuanyi-geng--tymon--max-park--ruihang-xu) · [⚔️ Đấu AI (Bo3/Bo5/Ao5)](#6--đấu-giải-rubik-vs-ai--chuẩn-wca-bo3--bo5--wca-ao5) · [Kho 992 công thức](#kho-992-công-thức-xác-thực-100) · [Cài đặt](#cài-đặt--chạy-local)
+[Previews](#previews) · [Tính năng](#tính-năng-nổi-bật) · [🖐️ Học Fingertrick](#5--học-viện-fingertrick-tương-tác-10-ngón-tay-đồng-bộ-3d) · [Sao & Tricks](#6--sao--fingertricks-pro-yiheng-wang--xuanyi-geng--tymon--max-park--ruihang-xu) · [⚔️ Đấu AI (Bo3/Bo5/Ao5)](#7--đấu-giải-rubik-vs-ai--chuẩn-wca-bo3--bo5--wca-ao5) · [Kho 992 công thức](#kho-992-công-thức-xác-thực-100) · [Cài đặt](#cài-đặt--chạy-local)
 
 <img src="docs/images/hero.png" alt="RubikS — CFOP, ZBLS & ZBLL Studio" width="100%">
 
@@ -45,6 +45,16 @@ Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (
     <td width="50%">
       <img src="docs/images/preview-library.png" alt="Thư viện 992 công thức F2L OLL PLL ZBLS ZBLL & Setup chuẩn" width="100%">
       <p align="center"><sub><b>Thư viện 992 Công thức &amp; Cách Setup</b> — Sơ đồ SVG sắc nét (PLL có mũi tên hoán vị góc/cạnh), công thức Setup chuẩn +AUF, chu kỳ lặp tự hồi &amp; mô phỏng 3D.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/preview-fingertrick-lessons.png" alt="Học Viện Fingertrick với mô phỏng 2 bàn tay 10 ngón sáng đèn đồng bộ 3D từng nước đi" width="100%">
+      <p align="center"><sub><b>🖐️ Học Viện Fingertrick (10 Ngón Tương Tác 3D)</b> — Lộ trình 20 kỹ thuật 4 cấp (Sub-30 → Sub-5), sơ đồ 2 bàn tay sáng đèn đúng ngón &amp; thế cầm theo từng nước xoay, chỉnh chậm tới <code>0.25x</code>!</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/preview-fingertrick-drills.png" alt="Phòng tập TPS, Metronome WebAudio và 16 bài Drill lặp tự hồi đo kỷ lục TPS" width="100%">
+      <p align="center"><sub><b>🥁 Phòng Tập TPS &amp; Metronome (16 Drill Tự Hồi)</b> — Máy gõ nhịp WebAudio <code>2–12 TPS</code>, WCA Spacebar Timer đo TPS thực, xếp hạng đến <b>👑 Difficulty: Asian</b> &amp; lưu PB tự động!</sub></p>
     </td>
   </tr>
   <tr>
@@ -129,7 +139,13 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 - **Trình tạo Combo 1-Setup thực chiến**: Tự động ghép và rút gọn **1 chuỗi Setup duy nhất từ cục đã giải** cho các giáo án `F2L → OLL → PLL`, `ZBLS → ZBLL`, `OLL → PLL`, có nút copy trọn bộ giáo án (5–20 bài) và mô phỏng chạy 3D toàn bộ combo.
 - **10 bài tập Lặp tự hồi (Fingertrick Loops)**: Sexy ×6, Left Sexy ×6, Sledgehammer ×6, Back-Slot F2L Flow, Sune + Anti-Sune, T-Perm ×2, Jb-Perm ×2, M-Slice Ua ×3, H-Perm ×2, ZBLL 2-Gen ×3.
 
-### 5. ⭐ Sao & Fingertricks Pro (Yiheng Wang · Xuanyi Geng · Tymon · Max Park · Ruihang Xu)
+### 5. 🖐️ Học Viện Fingertrick Tương Tác (10 Ngón Tay Đồng Bộ 3D)
+- **Mô phỏng 2 Bàn Tay + 10 Ngón Tay SVG thời gian thực ([`HandVisualizer.tsx`](src/components/HandVisualizer.tsx))**: Sáng đèn chính xác ngón đang thao tác ở từng nước xoay (có đánh số nhịp `1 → 2` cho Double-Flick `U2/D2/M2`, cảnh báo **Regrip** màu vàng, đánh dấu **⚡ Xoay kép đồng thời** cho cặp `U' D / D' U` và hiển thị trạng thái **Home Grip / Cái trên U / Cái dưới D** dưới mỗi bàn tay), đồng bộ 100% với khối Rubik 3D ở tốc độ `0.25x → 1.0x`.
+- **Lộ trình 20 Kỹ thuật chia 4 Cấp độ (Sub-30 → Sub-5)**: từ *Home Grip, U/U' 2 ngón trỏ, Double-Flick U2, Ngón cái F', Áp út D/D'* đến *Push U/U', D2 kép, M2/M', Wide f/r, Sledgehammer 0-regrip, S-Slice, Xoay kép U' D, Pinch U, Drag U', Rolling TPS & Chuỗi 0-Regrip* — lưu tiến độ thành thạo `localStorage`.
+- **Máy tự phân tích Fingertrick cho BẤT KỲ công thức nào**: Dán công thức tự do hoặc nạp từ 992 case → tự mô phỏng thế cổ tay Trái/Phải qua từng nước đi, chấm **Điểm độ mượt (`0–100`)**, đếm số lần **Regrip**, chỉ ra kỹ thuật Pro và phát 3D + 10 ngón từng bước.
+- **Phòng tập Metronome WebAudio & 16 Bài Drill đo TPS tự hồi**: Gõ nhịp đều `2.0 → 12.0 TPS` + WCA Spacebar Timer tính TPS thực (`Sexy ×6`, `Double-Flick U2/D2`, `M2 U2 ×4`, `Sledge ×6`, `RUS Ua ×3`, `RUD V-Perm ×2`, `T-Perm ×2`, `Jb-Perm ×2`, `Yiheng RU Ub ×3`...), xếp hạng đến **👑 Difficulty: Asian** và lưu kỷ lục PB TPS cá nhân!
+
+### 6. ⭐ Sao & Fingertricks Pro (Yiheng Wang · Xuanyi Geng · Tymon · Max Park · Ruihang Xu)
 - **19 Công thức "Tủ" Meta Hiện Đại (xác thực 100%)**: RUD V-Perm (`0 rotation`), trọn bộ 4 RUD G-Perm (`Ga/Gb/Gc/Gd` làm kép `U' D` đồng thời), RUS S-Slice U-Perm (`R2 U' S' U2 S U' R2` chỉ 7 STM), RU Ua/Ub-Perm của Yiheng Wang (chốt WR 3.08s), Wide `f R f'` / `U' f R' f'` nhét Back-Slot 0-rotation, Wide `r U R' U' M` F2L, và các ZBLL chốt kỷ lục thế giới của Xuanyi Geng — kèm Setup chuẩn, hướng dẫn chi tiết từng ngón tay và nút luyện thẳng trên WCA Timer.
 - **Tái hiện 3D 5 Lời giải Kỷ lục Thực Chiến (xác thực toán học 100%)**:
   - **Xuanyi Geng — 2.51s WR Single (2026)** · 32 STM · XX-Cross + Back-Slot + ZBLS + 1-Look ZBLL
@@ -140,7 +156,7 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
   - Có nút **"So sánh với AI Solver"** để đối chiếu ngay lời giải của RubikS trên đúng scramble thi đấu WCA đó!
 - **8 Kỹ thuật Fingertrick Pro**: Push `U/U'`, Pinch & Home-Grip `F/F'`, Double-Flick `U2/D2`, Simultaneous `U' D` / `D' U`, Wide `f/f'`, S-Slice Index Flick, M-Slice Ring Flick, và Rolling TPS — kèm bài tập lặp tự hồi mô phỏng 3D.
 
-### 6. ⚔️ Đấu Giải Rubik vs AI — Chuẩn WCA (Bo3 · Bo5 · WCA Ao5)
+### 7. ⚔️ Đấu Giải Rubik vs AI — Chuẩn WCA (Bo3 · Bo5 · WCA Ao5)
 Đua trực tiếp theo đúng thể thức giải đấu (**Bo3 chạm 2**, **Bo5 chạm 3**, **WCA Ao5 5 lượt cắt Best/Worst**, hoặc **1 Ván**) với luật **Inspection 15s (cảnh báo 8s / 12s, quá 15s phạt +2s, quá 17s DNF)** và nút chấm phạt **`+2s / DNF`** chuẩn WCA. Mỗi AI **thực sự giải cục Rubik 3D thời gian thực trên cùng 1 scramble** bằng bộ công thức và tốc độ TPS riêng:
 
 | Cấp độ | Đối thủ AI | Bộ công thức & Tư duy nạp sẵn | Thời gian TB |
@@ -154,7 +170,7 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 
 - Ngay sau mỗi lượt, lời giải đầy đủ từng bước + trick của AI được mở khóa để bạn bấm **"Nghiệm lời giải 3D của AI"** và học trực tiếp từ chính ván vừa đấu!
 
-### 7. 📓 Nhật ký Giải thực tế & Tiến độ
+### 8. 📓 Nhật ký Giải thực tế & Tiến độ
 - Lưu cục bộ (`localStorage`) lịch sử các lần giải, tự động thống kê **Top case xuất hiện nhiều nhất trong thực chiến**, hiển thị thanh tiến độ thành thạo của cả 8 tập công thức, và cho phép mở lại 3D hoặc tạo bài tập ngay từ bất kỳ lần giải cũ nào.
 
 ---
@@ -226,6 +242,7 @@ RubikS/
 │   │   └── triggers.ts         # Phân tích trigger & gợi ý fingertrick
 │   ├── data/
 │   │   ├── algDb.ts            # Index tra cứu O(1) & 10 bài tập Fingertrick Loop
+│   │   ├── fingertricks.ts     # Bộ mô phỏng thế cổ tay/ngón, 20 bài học 4 cấp & 16 Drill TPS
 │   │   ├── proStars.ts         # 19 công thức Pro, 5 WR Reconstructions & 8 Fingertricks
 │   │   └── *.json              # f2l, oll, pll, coll, wv, vhls, zbls, zbll (đã xác thực)
 │   ├── scanner/
@@ -239,10 +256,12 @@ RubikS/
 │   │   ├── cfopSolver.ts       # Bộ điều phối giải, so sánh CN & tổng hợp điểm tối ưu
 │   │   └── aiOpponents.ts      # 6 hồ sơ AI (Dễ → Trùm Cuối Châu Á) & bộ lập lịch TPS thực
 │   ├── components/
-│   │   ├── CameraScanner.tsx   # Giao diện quét cam 6 mặt, nhập scramble, tô màu thủ công
+│   │   ├── CameraScanner.tsx   # Giao diện quét cam AI, nhập scramble, tô màu thủ công
 │   │   ├── SolveAnalyzer.tsx   # Trình phát 3D & thẻ phân tích từng bước
 │   │   ├── AlgLibrary.tsx      # Thư viện 992 case & trình kiểm tra Setup/3D
 │   │   ├── TrainerStudio.tsx   # WCA Timer, Combo 1-Setup Generator & Loop Drills
+│   │   ├── FingertrickStudio.tsx # Học viện 20 kỹ thuật, máy phân tích ngón & Metronome TPS
+│   │   ├── HandVisualizer.tsx  # Sơ đồ 2 bàn tay 10 ngón SVG sáng đèn đồng bộ 3D
 │   │   ├── ProStarsStudio.tsx  # Studio công thức Sao, WR 3D Replay & 8 Fingertricks
 │   │   ├── AIBattleArena.tsx   # Đấu giải vs AI 3D (Bo3 / Bo5 / WCA Ao5 + Inspection 15s + +2s/DNF)
 │   │   ├── SolveNotebook.tsx   # Nhật ký lịch sử giải & thống kê tiến độ
