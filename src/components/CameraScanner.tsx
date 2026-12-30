@@ -30,6 +30,7 @@ import {
   classifyLiveRGB,
   inferFaceFromCenterRGB,
   rgbToLab,
+  rotateFaceArray,
 } from '../scanner/colorClassifier';
 import type { LAB, RGB, YoloFaceHint } from '../scanner/colorClassifier';
 import { maxFrameLabDelta, playShutterBeep, sample3x3Clean } from '../scanner/cvDetector';
@@ -59,6 +60,26 @@ function faceFromColor(color: ColorCode): FaceName {
     if (CFOP_DEFAULT_CENTERS[face] === color) return face;
   }
   return 'F';
+}
+
+/**
+ * Computes minimum non-center sticker differences between two 9-sticker faces across all 4
+ * rotations (0°/90°/180°/270°). Returns 0 when it is the exact same face pattern (just rotated),
+ * or >= 1 when the user re-scrambled the cube or fixed a sticker!
+ */
+function minFaceRotationDiff(a: ColorCode[], b: ColorCode[]): number {
+  if (a.length !== 9 || b.length !== 9) return 8;
+  let minDiff = 8;
+  for (let rot = 0; rot < 4; rot++) {
+    const rb = rotateFaceArray(b, rot);
+    let diff = 0;
+    for (let i = 0; i < 9; i++) {
+      if (i === 4) continue;
+      if (a[i] !== rb[i]) diff++;
+    }
+    if (diff < minDiff) minDiff = diff;
+  }
+  return minDiff;
 }
 
 export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => {
@@ -119,7 +140,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const [flashSuccess, setFlashSuccess] = useState(false);
   const [cooldownActive, setCooldownActive] = useState(false);
   const [capturedFaces, setCapturedFaces] = useState<Partial<Record<FaceName, RGB[]>>>({});
+  const [capturedColors, setCapturedColors] = useState<Partial<Record<FaceName, ColorCode[]>>>({});
   const [capturedYoloHints, setCapturedYoloHints] = useState<Partial<Record<FaceName, YoloFaceHint>>>({});
+  const [overwritingFace, setOverwritingFace] = useState(false);
   const [repairBanner, setRepairBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Scramble tab state
@@ -240,27 +263,52 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   }, [camActive, scanEngine, yoloStatus, ensureYoloLoaded]);
 
   /**
-   * Runs Dual-Fusion (YOLOv8n-OBB neural hints + 6-Center CIELAB 2-opt + 4,096-rotation Parity Solver)!
+   * Runs Dual-Fusion (AI neural hints + 6-Center CIELAB 2-opt + 4,096-rotation Parity Solver)!
+   * When overwriting faces from a new scramble partway through (so parity doesn't match the old faces yet),
+   * preserves the user's fresh face update visually on 3D/2D instead of clobbering it with stale faces!
    */
   const finalizeAll6Faces = useCallback(
     (
       allCaptured: Record<FaceName, RGB[]>,
-      allYoloHints: Partial<Record<FaceName, YoloFaceHint>>
+      allYoloHints: Partial<Record<FaceName, YoloFaceHint>>,
+      fallbackStickers?: ColorCode[],
+      overwrittenFace?: FaceName
     ) => {
       const repaired = classifyAll54WithYoloFusion(
         allCaptured,
         Object.keys(allYoloHints).length > 0 ? allYoloHints : undefined,
         CFOP_DEFAULT_CENTERS
       );
-      setStickers(repaired.stickers);
-      setRepairBanner({ ok: repaired.valid, text: repaired.message });
-      if (soundEnabled) playShutterBeep(repaired.valid);
+
+      if (repaired.valid) {
+        setStickers(repaired.stickers);
+        const syncedColors: Partial<Record<FaceName, ColorCode[]>> = {};
+        FACE_NAMES.forEach((f, fi) => {
+          syncedColors[f] = repaired.stickers.slice(fi * 9, fi * 9 + 9);
+        });
+        setCapturedColors(syncedColors);
+        setRepairBanner({ ok: true, text: repaired.message });
+        if (soundEnabled) playShutterBeep(true);
+      } else if (fallbackStickers && overwrittenFace) {
+        // User just overwrote a face after re-scrambling: show the updated face immediately
+        // and prompt them to show the remaining changed faces!
+        setStickers(fallbackStickers);
+        setRepairBanner({
+          ok: false,
+          text: `🔄 Đã ghi đè mặt tâm ${COLORS[CFOP_DEFAULT_CENTERS[overwrittenFace]].nameVi} (${overwrittenFace}) — tiếp tục đưa các mặt khác đã thay đổi vào cam để cập nhật hết!`,
+        });
+        if (soundEnabled) playShutterBeep(false);
+      } else {
+        setStickers(repaired.stickers);
+        setRepairBanner({ ok: false, text: repaired.message });
+        if (soundEnabled) playShutterBeep(false);
+      }
     },
     [soundEnabled]
   );
 
   /**
-   * Commits a captured 9-sticker face for `targetFace` (auto-inferred from center or manually locked).
+   * Commits (or overwrites!) a captured 9-sticker face for `targetFace`.
    */
   const commitFaceCapture = useCallback(
     (
@@ -269,23 +317,32 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       classifiedPreview: ColorCode[],
       yoloHint: YoloFaceHint | null
     ) => {
+      const wasAlreadyCaptured = Boolean(capturedFaces[targetFace]);
+      const normalizedFaceCols: ColorCode[] = classifiedPreview.map((c, i) =>
+        i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : c
+      );
+
       const nextCaptured: Partial<Record<FaceName, RGB[]>> = {
         ...capturedFaces,
         [targetFace]: rgbs,
+      };
+      const nextColors: Partial<Record<FaceName, ColorCode[]>> = {
+        ...capturedColors,
+        [targetFace]: normalizedFaceCols,
       };
       const nextHints: Partial<Record<FaceName, YoloFaceHint>> = yoloHint
         ? { ...capturedYoloHints, [targetFace]: yoloHint }
         : { ...capturedYoloHints };
 
       setCapturedFaces(nextCaptured);
+      setCapturedColors(nextColors);
       setCapturedYoloHints(nextHints);
 
       // Update live stickers immediately for instant 2D/3D visual feedback
       const fi = FACE_NAMES.indexOf(targetFace);
       const nextStickers = stickers.slice();
       for (let i = 0; i < 9; i++) {
-        nextStickers[fi * 9 + i] =
-          i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : classifiedPreview[i];
+        nextStickers[fi * 9 + i] = normalizedFaceCols[i];
       }
 
       // Flash + short cooldown (immediately released early if user rotates to a different face!)
@@ -295,6 +352,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       recentColorFramesRef.current = [];
       lastCapturedFaceRef.current = targetFace;
       setStabilityPct(0);
+      setOverwritingFace(false);
       cooldownUntilRef.current = performance.now() + 1150;
       setCooldownActive(true);
       setTimeout(() => setCooldownActive(false), 1150);
@@ -305,13 +363,32 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
       const allSixReady = FACE_NAMES.every((f) => Boolean(nextCaptured[f]));
       if (allSixReady) {
-        finalizeAll6Faces(nextCaptured as Record<FaceName, RGB[]>, nextHints);
+        finalizeAll6Faces(
+          nextCaptured as Record<FaceName, RGB[]>,
+          nextHints,
+          wasAlreadyCaptured ? nextStickers : undefined,
+          wasAlreadyCaptured ? targetFace : undefined
+        );
       } else {
         setStickers(nextStickers);
+        if (wasAlreadyCaptured) {
+          setRepairBanner({
+            ok: true,
+            text: `🔄 Đã ghi đè mặt tâm ${COLORS[CFOP_DEFAULT_CENTERS[targetFace]].nameVi} (${targetFace})!`,
+          });
+        }
         if (soundEnabled) playShutterBeep(false);
       }
     },
-    [capturedFaces, capturedYoloHints, stickers, lockedFace, finalizeAll6Faces, soundEnabled]
+    [
+      capturedFaces,
+      capturedColors,
+      capturedYoloHints,
+      stickers,
+      lockedFace,
+      finalizeAll6Faces,
+      soundEnabled,
+    ]
   );
 
   const manualCaptureNow = useCallback(() => {
@@ -455,7 +532,18 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             setLivePreview(liveCols);
             setLiveYoloHint(yoloHint);
 
-            alreadyDone = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
+            // Smart Auto-Overwrite: if this face was already scanned BEFORE, compare live pattern vs stored
+            // across all 4 rotations! If unchanged -> skip spam-recapture; if CHANGED (e.g. re-scrambled!)
+            // -> automatically allow overwrite!
+            const savedCols = capturedColors[activeFace];
+            const patternChanged =
+              Boolean(savedCols) && minFaceRotationDiff(liveCols, savedCols!) >= 1;
+            const isOverwriteMode =
+              Boolean(savedCols) && (lockedFace === activeFace || patternChanged);
+            alreadyDone = Boolean(savedCols) && !isOverwriteMode;
+            setOverwritingFace(isOverwriteMode);
+
+            const requiredFrames = isOverwriteMode ? REQUIRED_YOLO_STABLE + 1 : REQUIRED_YOLO_STABLE;
 
             // Hands-Free Auto-Capture (immediately releases cooldown if user already rotated to a NEW face!)
             const now = performance.now();
@@ -469,9 +557,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
             if (!autoCapture || inCooldown || alreadyDone || !yoloRes.locked) {
               stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
-              setStabilityPct(
-                Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100)
-              );
+              setStabilityPct(Math.round((stableFramesRef.current / requiredFrames) * 100));
               prevRgbRef.current = rgbs;
               prevColorsRef.current = liveCols;
             } else {
@@ -481,11 +567,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                   : 0;
               const labDelta = maxFrameLabDelta(prevRgbRef.current, rgbs);
 
-              if ((sameCount >= 8 && labDelta < 20) || labDelta < 13) {
-                stableFramesRef.current = Math.min(
-                  REQUIRED_YOLO_STABLE,
-                  stableFramesRef.current + 1
-                );
+              // Overwrite requires strict 9/9 steady agreement so 1-frame glare never overwrites a good face
+              const frameSteady = isOverwriteMode
+                ? sameCount === 9 && labDelta < 18
+                : (sameCount >= 8 && labDelta < 20) || labDelta < 13;
+
+              if (frameSteady) {
+                stableFramesRef.current = Math.min(requiredFrames, stableFramesRef.current + 1);
               } else {
                 stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
               }
@@ -493,10 +581,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               prevRgbRef.current = rgbs;
               prevColorsRef.current = liveCols;
 
-              const pct = Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100);
+              const pct = Math.round((stableFramesRef.current / requiredFrames) * 100);
               setStabilityPct(pct);
 
-              if (stableFramesRef.current >= REQUIRED_YOLO_STABLE) {
+              if (stableFramesRef.current >= requiredFrames) {
                 commitFaceCapture(activeFace, rgbs, liveCols, yoloHint);
               }
             }
@@ -504,11 +592,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             stableFramesRef.current = 0;
             recentColorFramesRef.current = [];
             setStabilityPct(0);
+            setOverwritingFace(false);
           }
 
-          // Render pixel-accurate YOLOv8-OBB rotated polygons directly onto overlay canvas!
+          // Render pixel-accurate rotated polygons directly onto overlay canvas!
           if (overlayCanvas) {
             const faceColor = CFOP_DEFAULT_CENTERS[activeFace];
+            const overlayReq =
+              Boolean(capturedColors[activeFace]) && !alreadyDone
+                ? REQUIRED_YOLO_STABLE + 1
+                : REQUIRED_YOLO_STABLE;
             drawYoloOverlay(overlayCanvas, {
               videoW: vw,
               videoH: vh,
@@ -517,10 +610,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               liveColors: liveCols,
               detectedFaceLabel: lockedFace
                 ? `Khóa: ${lockedFace}`
+                : Boolean(capturedColors[activeFace]) && !alreadyDone
+                ? `Ghi đè ${COLORS[faceColor].nameVi} (${activeFace})`
                 : `Tâm ${COLORS[faceColor].nameVi} (${activeFace})`,
               detectedFaceColor: faceColor,
               alreadyScanned: alreadyDone,
-              stabilityPct: Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100),
+              stabilityPct: Math.round((stableFramesRef.current / overlayReq) * 100),
             });
           }
         } catch (err) {
@@ -557,8 +652,21 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       setLivePreview(classified);
 
       const now = performance.now();
+      const switchedToNewFace =
+        lastCapturedFaceRef.current !== null && activeFace !== lastCapturedFaceRef.current;
+      if (switchedToNewFace && now < cooldownUntilRef.current) {
+        cooldownUntilRef.current = now;
+        setCooldownActive(false);
+      }
       const inCooldown = now < cooldownUntilRef.current;
-      const alreadyDone = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
+
+      const savedGridCols = capturedColors[activeFace];
+      const gridChanged =
+        Boolean(savedGridCols) && minFaceRotationDiff(classified, savedGridCols!) >= 1;
+      const isGridOverwrite =
+        Boolean(savedGridCols) && (lockedFace === activeFace || gridChanged);
+      const alreadyDone = Boolean(savedGridCols) && !isGridOverwrite;
+      setOverwritingFace(isGridOverwrite);
 
       if (!autoCapture || inCooldown || alreadyDone) {
         stableFramesRef.current = 0;
@@ -598,6 +706,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     detectedFace,
     livePreview,
     capturedFaces,
+    capturedColors,
     autoCapture,
     commitFaceCapture,
   ]);
@@ -628,11 +737,15 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
   const resetAllScans = () => {
     setCapturedFaces({});
+    setCapturedColors({});
     setCapturedYoloHints({});
     setLockedFace(null);
+    setOverwritingFace(false);
     setRepairBanner(null);
     setStickers(CubeState.solvedCFOP().stickers);
     stableFramesRef.current = 0;
+    recentColorFramesRef.current = [];
+    lastCapturedFaceRef.current = null;
     setStabilityPct(0);
   };
 
@@ -681,27 +794,31 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
   const activeFaceColor = CFOP_DEFAULT_CENTERS[lockedFace ?? detectedFace];
   const isCurrentFaceAlreadyDone =
-    Boolean(capturedFaces[detectedFace]) && lockedFace !== detectedFace;
+    Boolean(capturedFaces[detectedFace]) && lockedFace !== detectedFace && !overwritingFace;
 
   const livePromptText = !camActive
     ? ''
     : scanEngine === 'yolo' && yoloStatus === 'loading'
     ? `⏳ ${yoloLoadDetail}`
-    : scannedCount === 6 && !lockedFace
-    ? '🎉 Đủ 6/6 mặt! Kiểm tra Rubik 3D bên phải hoặc bấm vào 1 mặt bên dưới để chụp lại.'
     : cooldownActive
-    ? '✓ Đã chụp! Xoay Rubik sang mặt khác chưa quét...'
+    ? '✓ Đã cập nhật! Xoay Rubik sang mặt khác...'
     : scanEngine === 'yolo' && !yoloStats.locked
-    ? '👋 Giơ cục Rubik lên trước camera ở BẤT KỲ ĐÂU — AI sẽ tự tìm mặt & 9 ô màu!'
+    ? scannedCount === 6 && !lockedFace
+      ? '🎉 Đủ 6/6 mặt! Đưa mặt mới sau khi xáo lại vào cam để tự ghi đè, hoặc bấm Giải ngay.'
+      : '👋 Giơ cục Rubik lên trước camera ở BẤT KỲ ĐÂU — AI sẽ tự tìm mặt & 9 ô màu!'
+    : overwritingFace
+    ? `🔄 Phát hiện mặt tâm ${COLORS[activeFaceColor].nameVi} đã thay đổi — giữ yên để tự ghi đè... ${stabilityPct}%`
     : isCurrentFaceAlreadyDone
-    ? `✓ Mặt tâm ${COLORS[activeFaceColor].nameVi} đã quét xong — hãy xoay sang mặt còn thiếu (${missingFacesList
-        .map((f) => COLORS[CFOP_DEFAULT_CENTERS[f]].nameVi)
-        .join(', ')})`
+    ? scannedCount === 6
+      ? `✓ Đủ 6/6 mặt (mặt ${COLORS[activeFaceColor].nameVi} giống lần quét cũ) — xáo mới rồi giơ lên sẽ tự ghi đè!`
+      : `✓ Mặt tâm ${COLORS[activeFaceColor].nameVi} đã quét xong — hãy xoay sang mặt còn thiếu (${missingFacesList
+          .map((f) => COLORS[CFOP_DEFAULT_CENTERS[f]].nameVi)
+          .join(', ')})`
     : stabilityPct > 15
     ? `Giữ yên mặt tâm ${COLORS[activeFaceColor].nameVi} (${lockedFace ?? detectedFace})... ${stabilityPct}%`
     : lockedFace
-    ? `Đang khóa quét lại mặt ${lockedFace} (tâm ${COLORS[CFOP_DEFAULT_CENTERS[lockedFace]].nameVi}) — giữ yên để chụp`
-    : `Đã khóa mặt tâm ${COLORS[activeFaceColor].nameVi} — giữ yên ~0.6s để tự chụp!`;
+    ? `Đang khóa quét lại mặt ${lockedFace} (tâm ${COLORS[CFOP_DEFAULT_CENTERS[lockedFace]].nameVi}) — giữ yên để ghi đè`
+    : `Đã khóa mặt tâm ${COLORS[activeFaceColor].nameVi} — giữ yên ~0.5s để tự chụp!`;
 
   return (
     <div className="space-y-5">
@@ -1039,7 +1156,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
-                          Chụp ngay ({lockedFace ?? detectedFace})
+                          {capturedFaces[lockedFace ?? detectedFace]
+                            ? `Ghi đè mặt (${lockedFace ?? detectedFace})`
+                            : `Chụp ngay (${lockedFace ?? detectedFace})`}
                         </button>
                         <button
                           type="button"
