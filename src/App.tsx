@@ -24,6 +24,7 @@ import { ProStarsStudio } from './components/ProStarsStudio';
 import { AIBattleArena } from './components/AIBattleArena';
 import { FingertrickStudio } from './components/FingertrickStudio';
 import { PRO_SIGNATURE_ALGS } from './data/proStars';
+import type { HandDimensionsMm } from './data/handModel';
 import type { AIDifficultyId } from './solver/aiOpponents';
 
 type AppTab = 'scan' | 'solve' | 'library' | 'trainer' | 'fingertricks' | 'pro' | 'battle' | 'notebook';
@@ -198,6 +199,13 @@ export default function App() {
     });
   };
 
+  const handleSetHandDimensions = (dim: HandDimensionsMm) => {
+    setProgress((prev) => ({
+      ...prev,
+      handDimensions: dim,
+    }));
+  };
+
   const handleOpenSavedSolve = (rec: SavedSolveRecord) => {
     setActiveCube(new CubeState(rec.initialStickers));
     setActiveSource(rec.sourceLabel);
@@ -304,8 +312,10 @@ export default function App() {
           <FingertrickStudio
             fingertrickMastery={progress.fingertrickMastery}
             drillStats={progress.drillStats}
+            handDimensions={progress.handDimensions}
             onSetFingertrickMastery={handleSetFingertrickMastery}
             onRecordDrillResult={handleRecordDrillResult}
+            onSetHandDimensions={handleSetHandDimensions}
           />
         )}
 

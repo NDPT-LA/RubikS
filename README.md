@@ -49,12 +49,12 @@ Giơ cục Rubik thật lên trước Webcam để **AI 2 tầng (ONNX WebGPU/WA
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/images/preview-fingertrick-3d-hands.png" alt="Học Viện Fingertrick với bàn tay 3D 10 ngón ôm trực tiếp khối Rubik và sơ đồ 2D sáng đèn đồng bộ" width="100%">
-      <p align="center"><sub><b>🖐️ Học Viện Fingertrick (Bàn Tay 3D 10 Ngón Trực Quan)</b> — 2 bàn tay 3D có khớp ngón ôm trực tiếp khối Rubik + 4 góc nhìn (<code>Chuẩn / Sau B / Đỉnh U / Đáy D</code>) &amp; sơ đồ 2D đồng bộ từng nước!</sub></p>
+      <img src="docs/images/preview-fingertrick-wrm-v11-hands.png" alt="Học Viện Fingertrick với bàn tay người 3D tỷ lệ 1:1 thực tế cầm MoYu WeiLong WRM V11 55.5mm và bộ chọn size tay XS-XL / nhập mm" width="100%">
+      <p align="center"><sub><b>🖐️ Học Viện Fingertrick (Bàn Tay Người 3D · Chuẩn WRM V11 55.5mm)</b> — Giải phẫu 3 đốt ngón + móng tay + lòng bàn tay tỷ lệ 1:1 thực tế, chọn size <code>XS → XL</code> hoặc nhập chính xác <code>Dài / Rộng (mm)</code> &amp; chế độ <b>Da thật / X-Ray</b>!</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/images/preview-fingertrick-3d-back.png" alt="Góc nhìn Mặt Sau (B) hiển thị ngón Trỏ + Giữa 3D phát sáng và mũi tên búng Double-Flick U2" width="100%">
-      <p align="center"><sub><b>🔄 Góc Nhìn Mặt Sau (B) · Double-Flick U2 3D</b> — Chuyển nhanh ra mặt sau để soi rõ ngón Trỏ → Giữa phát sáng cùng mũi tên quỹ đạo 3D, tốc độ slow-motion mượt tới <code>0.25x</code>!</sub></p>
+      <img src="docs/images/preview-fingertrick-wrm-v11-back.png" alt="Góc nhìn Mặt Sau (B) hiển thị 8 ngón tay 3D tỷ lệ chuẩn WRM V11 55.5mm và búng kép Double-Flick U2" width="100%">
+      <p align="center"><sub><b>🔄 Góc Nhìn Mặt Sau (B) · Double-Flick U2 Tỷ Lệ Thực Tế</b> — Soi rõ 8 ngón sau ôm quanh cạnh <code>WRM V11 55.5mm</code>, ngón Trỏ → Giữa búng kép kèm vòng sáng + mũi tên 3D ở slow-motion <code>0.25x</code>!</sub></p>
     </td>
   </tr>
   <tr>
@@ -139,8 +139,11 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 - **Trình tạo Combo 1-Setup thực chiến**: Tự động ghép và rút gọn **1 chuỗi Setup duy nhất từ cục đã giải** cho các giáo án `F2L → OLL → PLL`, `ZBLS → ZBLL`, `OLL → PLL`, có nút copy trọn bộ giáo án (5–20 bài) và mô phỏng chạy 3D toàn bộ combo.
 - **10 bài tập Lặp tự hồi (Fingertrick Loops)**: Sexy ×6, Left Sexy ×6, Sledgehammer ×6, Back-Slot F2L Flow, Sune + Anti-Sune, T-Perm ×2, Jb-Perm ×2, M-Slice Ua ×3, H-Perm ×2, ZBLL 2-Gen ×3.
 
-### 5. 🖐️ Học Viện Fingertrick Tương Tác (Bàn Tay 3D 10 Ngón + Sơ Đồ 2D Đồng Bộ)
-- **Bàn Tay 3D 10 Ngón có khớp ôm trực tiếp khối Rubik ([`Cube3D.tsx`](src/components/Cube3D.tsx)) + Sơ đồ 2D ([`HandVisualizer.tsx`](src/components/HandVisualizer.tsx))**: Hiển thị 2 bàn tay 3D (Trái tím · Phải xanh cyan) trực tiếp trên khối Rubik với ngón đang thao tác phát sáng + mũi tên quỹ đạo 3D (hỗ trợ búng kép `1 → 2` cho `U2/D2/M2`, xoay cổ tay cho `R/L`, Push/Pinch/Thumb `F'`), kèm nút **Bật/Tắt Tay 3D**, 4 góc nhìn nhanh (**`Chuẩn / Sau (B) / Đỉnh (U) / Đáy (D)`**) và tốc độ slow-motion mượt từ `0.25x → 1.0x` không nhoè/không chồng nhịp!
+### 5. 🖐️ Học Viện Fingertrick Tương Tác (Bàn Tay Người 3D Tỷ Lệ 1:1 · WRM V11 55.5 mm)
+- **Bàn Tay Người 3D Giải Phẫu Thực Tế chuẩn tỷ lệ MoYu WeiLong WRM V11 (`55.5 mm`) ([`Cube3D.tsx`](src/components/Cube3D.tsx), [`handModel.ts`](src/data/handModel.ts))**:
+  - Mỗi ngón tay gồm đầy đủ **3 đốt thuôn nhỏ tự nhiên (động học ngược IK 3 khớp `MCP → PIP → DIP`) + móng tay + lòng bàn tay/gò cái/cổ tay** và tự giữ khoảng hở không xuyên nhựa khối Rubik.
+  - **Chọn size tay (`XS 155mm` / `S 170mm` / `M TB 183mm` / `L 196mm` / `XL 212mm`) hoặc nhập chính xác số đo tay thật (`Dài tay` & `Rộng lòng` bằng `mm`)**: khối WRM V11 giữ nguyên tỷ lệ `55.5 mm` làm chuẩn để bàn tay 3D co giãn đúng thực tế tay bạn + gợi ý kỹ thuật tối ưu theo kích cỡ tay!
+  - Tích hợp nút **Bật/Tắt Tay 3D**, chế độ **`👁️ Da thật` / `👁️ X-Ray`** bán trong suốt để soi xuyên màu sticker, 4 góc camera nhanh (**`Chuẩn / Sau (B) / Đỉnh (U) / Đáy (D)`**), đồng bộ với sơ đồ 2D ([`HandVisualizer.tsx`](src/components/HandVisualizer.tsx)) ở tốc độ slow-motion `0.25x → 1.0x`.
 - **Lộ trình 20 Kỹ thuật chia 4 Cấp độ (Sub-30 → Sub-5)**: từ *Home Grip, U/U' 2 ngón trỏ, Double-Flick U2, Ngón cái F', Áp út D/D'* đến *Push U/U', D2 kép, M2/M', Wide f/r, Sledgehammer 0-regrip, S-Slice, Xoay kép U' D, Pinch U, Drag U', Rolling TPS & Chuỗi 0-Regrip* — lưu tiến độ thành thạo `localStorage`.
 - **Máy tự phân tích Fingertrick cho BẤT KỲ công thức nào**: Dán công thức tự do hoặc nạp từ 992 case → tự mô phỏng thế cổ tay Trái/Phải qua từng nước đi, chấm **Điểm độ mượt (`0–100`)**, đếm số lần **Regrip**, chỉ ra kỹ thuật Pro và phát 3D + 10 ngón từng bước.
 - **Phòng tập Metronome WebAudio & 16 Bài Drill đo TPS tự hồi**: Gõ nhịp đều `2.0 → 12.0 TPS` + WCA Spacebar Timer tính TPS thực (`Sexy ×6`, `Double-Flick U2/D2`, `M2 U2 ×4`, `Sledge ×6`, `RUS Ua ×3`, `RUD V-Perm ×2`, `T-Perm ×2`, `Jb-Perm ×2`, `Yiheng RU Ub ×3`...), xếp hạng đến **👑 Difficulty: Asian** và lưu kỷ lục PB TPS cá nhân!

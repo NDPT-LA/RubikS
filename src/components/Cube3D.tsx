@@ -5,6 +5,8 @@ import type { BaseMove, ParsedMove } from '../cube/cubeState';
 import { COLORS } from '../cube/types';
 import type { ColorCode } from '../cube/types';
 import type { FingerId, MoveExecutionStep, WristGrip } from '../data/fingertricks';
+import { DEFAULT_HAND_DIMENSIONS, MM_TO_THREE, WRM_V11_SIZE_MM } from '../data/handModel';
+import type { HandDimensionsMm } from '../data/handModel';
 
 export type CubeViewPreset = 'cfop' | 'hands' | 'top' | 'bottom' | 'back';
 
@@ -18,17 +20,23 @@ interface Cube3DProps {
   interactive?: boolean;
   /** Optional preset viewing angle trigger */
   viewPreset?: CubeViewPreset | null;
-  /** When true, renders articulated 3D Left & Right hands gripping and flicking the cube! */
+  /** When true, renders lifelike real-scale 3D human hands gripping a 55.5mm WRM V11 cube */
   show3DHands?: boolean;
+  /** Real-world human hand dimensions in mm (scaled accurately against 55.5mm WRM V11) */
+  handDimensions?: HandDimensionsMm;
+  /** Optional X-Ray hand translucency (1.0 = solid realistic skin, ~0.48 = translucent X-Ray) */
+  handsOpacity?: number;
   /** Active fingertrick execution step synced with `activeMove` for 3D finger animations */
   fingerStep?: MoveExecutionStep | null;
 }
 
 const STICKER_COORDS = getStickerCoords();
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const CUBE_HALF_MM = WRM_V11_SIZE_MM / 2; // 27.75 mm -> 1.50 Three.js units
 
 function createRoundedStickerGeometry(size: number, radius: number): THREE.ShapeGeometry {
   const s = size / 2;
-  const r = Math.min(radius, s * 0.4);
+  const r = Math.min(radius, s * 0.42);
   const shape = new THREE.Shape();
   shape.moveTo(-s + r, -s);
   shape.lineTo(s - r, -s);
@@ -39,7 +47,7 @@ function createRoundedStickerGeometry(size: number, radius: number): THREE.Shape
   shape.quadraticCurveTo(-s, s, -s, s - r);
   shape.lineTo(-s, -s + r);
   shape.quadraticCurveTo(-s, -s, -s + r, -s);
-  return new THREE.ShapeGeometry(shape, 5);
+  return new THREE.ShapeGeometry(shape, 6);
 }
 
 interface MoveAnimSpec {
@@ -76,35 +84,70 @@ function getMoveAnimSpec(parsed: ParsedMove): MoveAnimSpec {
 }
 
 // ============================================================================
-// ARTICULATED 3D HANDS & 10-FINGER RIG (Opaque crisp geometry, zero Z-blur!)
+// REALISTIC ANATOMICAL 3D HUMAN HANDS RIG (Exact mm scale vs 55.5mm WRM V11!)
+// 3-Phalange Tapered Bones + Analytical 3-Bone IK + Fingernails + Sculpted Palm
 // ============================================================================
 type PhysicalFinger = Exclude<FingerId, 'wrist'>;
+const FINGER_KEYS: PhysicalFinger[] = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 
-interface Finger3DRig {
-  basePos: THREE.Vector3;
-  restTip: THREE.Vector3;
-  seg1: THREE.Mesh;
-  seg2: THREE.Mesh;
-  knuckle: THREE.Mesh;
-  joint: THREE.Mesh;
-  tipOrb: THREE.Mesh;
-  mat: THREE.MeshStandardMaterial;
-  tipMat: THREE.MeshStandardMaterial;
+// Realistic warm human skin palette
+const SKIN_HEX = 0xe3b191;
+const SKIN_PALM_HEX = 0xdba584;
+const SKIN_WARM_EMISSIVE = 0x2b1106;
+const NAIL_HEX = 0xf7e4d8;
+
+interface FingerMetricsMm {
+  l1: number; // proximal phalanx (or metacarpal for thumb)
+  l2: number; // middle phalanx (or proximal for thumb)
+  l3: number; // distal phalanx
+  r0: number; // MCP base radius
+  r1: number; // PIP radius
+  r2: number; // DIP radius
+  r3: number; // fingertip radius
 }
 
-interface Hand3DRig {
+/** Standard human adult (183 × 83 mm) finger anthropometry in millimeters */
+const BASE_FINGER_MM: Record<PhysicalFinger, FingerMetricsMm> = {
+  thumb:  { l1: 30, l2: 28, l3: 23, r0: 10.2, r1: 9.2, r2: 8.3, r3: 7.4 },
+  index:  { l1: 38, l2: 23, l3: 17, r0: 8.2,  r1: 7.3, r2: 6.4, r3: 5.6 },
+  middle: { l1: 42, l2: 26, l3: 18, r0: 8.4,  r1: 7.5, r2: 6.6, r3: 5.8 },
+  ring:   { l1: 38, l2: 24, l3: 17, r0: 7.8,  r1: 7.0, r2: 6.1, r3: 5.3 },
+  pinky:  { l1: 30, l2: 18, l3: 15, r0: 6.8,  r1: 6.0, r2: 5.2, r3: 4.5 },
+};
+
+interface RealisticFingerRig {
+  knuckle: THREE.Mesh;
+  seg1: THREE.Mesh;
+  pip: THREE.Mesh;
+  seg2: THREE.Mesh;
+  dip: THREE.Mesh;
+  seg3: THREE.Mesh;
+  tipPad: THREE.Mesh;
+  nail: THREE.Mesh;
+  activeRing: THREE.Mesh;
+  skinMat: THREE.MeshStandardMaterial;
+  nailMat: THREE.MeshStandardMaterial;
+  ringMat: THREE.MeshStandardMaterial;
+}
+
+interface RealisticHandRig {
   group: THREE.Group;
-  palm: THREE.Mesh;
-  cuff: THREE.Mesh;
   palmMat: THREE.MeshStandardMaterial;
   cuffMat: THREE.MeshStandardMaterial;
-  fingers: Record<PhysicalFinger, Finger3DRig>;
+  palmCore: THREE.Mesh;
+  metacarpalRibs: THREE.Mesh[]; // 4 organic palm bones connecting wrist to index..pinky MCP
+  thenarPad: THREE.Mesh;        // fleshy thumb muscle cushion
+  hypothenarPad: THREE.Mesh;    // fleshy pinky-side palm cushion
+  wristMesh: THREE.Mesh;
+  forearmMesh: THREE.Mesh;
+  wristBand: THREE.Mesh;
+  fingers: Record<PhysicalFinger, RealisticFingerRig>;
 }
 
 interface Hands3DSystem {
   root: THREE.Group;
-  left: Hand3DRig;
-  right: Hand3DRig;
+  left: RealisticHandRig;
+  right: RealisticHandRig;
   arrowGroup: THREE.Group;
   arrowMat: THREE.MeshStandardMaterial;
   trailMesh: THREE.Mesh;
@@ -112,180 +155,374 @@ interface Hands3DSystem {
   dispose: () => void;
 }
 
-const FINGER_KEYS: PhysicalFinger[] = ['thumb', 'index', 'middle', 'ring', 'pinky'];
-const UP_AXIS = new THREE.Vector3(0, 1, 0);
+interface ScaledHandLayout {
+  sL: number;
+  sW: number;
+  wristPos: THREE.Vector3;
+  forearmEnd: THREE.Vector3;
+  palmCenter: THREE.Vector3;
+  knuckles: Record<PhysicalFinger, THREE.Vector3>;
+  restTips: Record<PhysicalFinger, THREE.Vector3>;
+  metrics: Record<PhysicalFinger, { l1: number; l2: number; l3: number; r0: number; r1: number; r2: number; r3: number }>;
+}
 
-function positionCylinderBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
-  const mid = a.clone().add(b).multiplyScalar(0.5);
-  const dir = b.clone().sub(a);
-  const len = Math.max(0.05, dir.length());
-  mesh.position.copy(mid);
-  mesh.scale.set(1, len, 1);
-  mesh.quaternion.setFromUnitVectors(UP_AXIS, dir.normalize());
+function mmVec(x: number, y: number, z: number): THREE.Vector3 {
+  return new THREE.Vector3(x * MM_TO_THREE, y * MM_TO_THREE, z * MM_TO_THREE);
 }
 
 /**
- * Poses a 2-segment articulated 3D finger from knuckle `base` to dynamic fingertip `tip`
- * with natural outward anatomical arch so fingers wrap cleanly around the 3x3 cube corners.
+ * Computes exact real-world Three.js positions & bone dimensions for a given hand size (mm)
+ * relative to a fixed 55.5 mm MoYu WeiLong WRM V11 speedcube!
  */
-function poseFinger3D(rig: Finger3DRig, side: 'L' | 'R', tip: THREE.Vector3): void {
+function computeHandLayout(side: 'L' | 'R', dim: HandDimensionsMm): ScaledHandLayout {
   const sign = side === 'R' ? 1 : -1;
-  const base = rig.basePos;
-  const mid = base.clone().lerp(tip, 0.52);
-  mid.x += sign * 0.28;
-  mid.y += 0.1;
+  const sL = dim.lengthMm / 183;
+  const sW = dim.widthMm / 83;
 
-  rig.knuckle.position.copy(base);
-  positionCylinderBetween(rig.seg1, base, mid);
-  positionCylinderBetween(rig.seg2, mid, tip);
-  rig.joint.position.copy(mid);
-  rig.tipOrb.position.copy(tip);
+  const metrics = {} as ScaledHandLayout['metrics'];
+  for (const k of FINGER_KEYS) {
+    const b = BASE_FINGER_MM[k];
+    metrics[k] = {
+      l1: b.l1 * sL * MM_TO_THREE,
+      l2: b.l2 * sL * MM_TO_THREE,
+      l3: b.l3 * sL * MM_TO_THREE,
+      r0: b.r0 * sW * MM_TO_THREE,
+      r1: b.r1 * sW * MM_TO_THREE,
+      r2: b.r2 * sW * MM_TO_THREE,
+      r3: b.r3 * sW * MM_TO_THREE,
+    };
+  }
+
+  // Real Home Grip palm flank clearance: proximal phalanges run cleanly alongside the ±27.75 mm WRM V11 sides!
+  const flankX = 34 + 7 * sL + 3 * sW; // ~44 mm for 183×83 hand (inner palm gently cradles the cube!)
+  const knuckles: Record<PhysicalFinger, THREE.Vector3> = {
+    index:  mmVec(sign * (flankX - 1),  19.5 * sW, 15 + 5 * sL),
+    middle: mmVec(sign * (flankX + 1),   3.5 * sW, 14 + 5 * sL),
+    ring:   mmVec(sign * (flankX + 0), -13.0 * sW, 16 + 5 * sL),
+    pinky:  mmVec(sign * (flankX - 2), -28.0 * sW, 20 + 5 * sL),
+    thumb:  mmVec(sign * (flankX - 3), -22.0 * sW, 31 + 7 * sL), // Thumb CMC/base at thenar pad
+  };
+
+  // Ergonomic speedcubing wrist crease angled smoothly down-outward toward cuber (+Z)
+  const wristPos = mmVec(
+    sign * (flankX + 22 * sL),
+    -18 * sW - 18 * sL,
+    52 * sL
+  );
+  const forearmEnd = mmVec(
+    sign * (flankX + 33 * sL),
+    -21 * sW - 28 * sL,
+    64 * sL
+  );
+  const palmCenter = knuckles.middle.clone().lerp(wristPos, 0.5);
+  palmCenter.y -= 4 * sW * MM_TO_THREE;
+
+  // Fingertip contact centers positioned strictly at `CUBE_HALF_MM + rTip * 0.86` so fleshy pads rest on stickers cleanly!
+  const restTips: Record<PhysicalFinger, THREE.Vector3> = {
+    thumb:  mmVec(sign * 14.5,  -6.5,  CUBE_HALF_MM + BASE_FINGER_MM.thumb.r3 * sW * 0.86),
+    index:  mmVec(sign * 19.2,  19.5, -(CUBE_HALF_MM + BASE_FINGER_MM.index.r3 * sW * 0.86)),
+    middle: mmVec(sign * 20.2,   2.0, -(CUBE_HALF_MM + BASE_FINGER_MM.middle.r3 * sW * 0.86)),
+    ring:   mmVec(sign * 19.2, -18.5, -(CUBE_HALF_MM + BASE_FINGER_MM.ring.r3 * sW * 0.86)),
+    pinky:  mmVec(sign * 23.0, -27.5, -(21.5 + BASE_FINGER_MM.pinky.r3 * sW * 0.72)),
+  };
+
+  return { sL, sW, wristPos, forearmEnd, palmCenter, knuckles, restTips, metrics };
+}
+
+function positionTaperedSegment(
+  mesh: THREE.Mesh,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  radiusScale: number
+): void {
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  const dir = b.clone().sub(a);
+  const len = Math.max(0.04, dir.length());
+  mesh.position.copy(mid);
+  mesh.scale.set(radiusScale, len, radiusScale);
+  mesh.quaternion.setFromUnitVectors(UP_AXIS, dir.normalize());
+}
+
+/** Ensures intermediate finger joints (PIP/DIP) wrap smoothly AROUND the WRM V11 cube without ever clipping inside */
+function pushOutsideCube(p: THREE.Vector3, clearance: number, pushDir: THREE.Vector3): void {
+  const limit = 1.5 + clearance;
+  if (Math.abs(p.x) < limit && Math.abs(p.y) < limit && Math.abs(p.z) < limit) {
+    // Push outward along anatomical bend direction until outside the cube box
+    const dx = limit - Math.abs(p.x);
+    const dy = limit - Math.abs(p.y);
+    const dz = limit - Math.abs(p.z);
+    if (dx <= dy && dx <= dz) {
+      p.x = (p.x >= 0 ? 1 : -1) * (limit + 0.03);
+    } else if (dz <= dy) {
+      p.z = (p.z >= 0 ? 1 : -1) * (limit + 0.03);
+    } else {
+      p.y = (p.y >= 0 ? 1 : -1) * (limit + 0.03);
+    }
+    p.addScaledVector(pushDir, 0.04);
+  }
+}
+
+/**
+ * Analytical 3-Bone Anatomical Finger IK (`MCP P0 -> PIP P1 -> DIP P2 -> Tip P3`)!
+ * Produces natural human finger curvature, accurate bone lengths, zero cube clipping,
+ * and properly oriented dorsal fingernails for ANY hand size (135..235 mm) against 55.5 mm WRM V11!
+ */
+function poseRealisticFinger(
+  rig: RealisticFingerRig,
+  side: 'L' | 'R',
+  finger: PhysicalFinger,
+  p0: THREE.Vector3,
+  p3Target: THREE.Vector3,
+  m: { l1: number; l2: number; l3: number; r0: number; r1: number; r2: number; r3: number },
+  isActive: boolean
+): void {
+  const sign = side === 'R' ? 1 : -1;
+
+  // Anatomical outward arch direction: fingers run alongside R/L faces and wrap HORIZONTALLY around back corners!
+  const bendDir =
+    finger === 'thumb'
+      ? new THREE.Vector3(sign * 0.56, -0.14, 0.82).normalize()
+      : finger === 'index'
+      ? new THREE.Vector3(sign * 0.76, 0.08, -0.64).normalize()
+      : finger === 'pinky'
+      ? new THREE.Vector3(sign * 0.8, -0.16, -0.58).normalize()
+      : new THREE.Vector3(sign * 0.78, 0.02, -0.62).normalize();
+
+  // Keep fingertip safely resting on the outside of the WRM V11 cube
+  const p3 = p3Target.clone();
+  const totalReach = (m.l1 + m.l2 + m.l3) * 0.965;
+  const rawVec = p3.clone().sub(p0);
+  if (rawVec.length() > totalReach) {
+    // Small hand reaching far: stretch finger smoothly to max anatomical reach
+    p3.copy(p0).addScaledVector(rawVec.normalize(), totalReach);
+  }
+
+  const v03 = p3.clone().sub(p0);
+  const d03 = Math.max(0.08, v03.length());
+  const u = v03.clone().divideScalar(d03);
+
+  // Build orthogonal outward plane vector `n`
+  const n = bendDir.clone().addScaledVector(u, -bendDir.dot(u));
+  if (n.lengthSq() < 1e-4) n.set(sign, 0.25, 0);
+  n.normalize();
+
+  // Position DIP joint P2 approaching cube surface at a natural ergonomic finger-pad angle
+  const p2 = p3
+    .clone()
+    .addScaledVector(u, -m.l3 * 0.84)
+    .addScaledVector(n, m.l3 * 0.54);
+  pushOutsideCube(p2, m.r2 * 0.9, n);
+
+  // Analytical 2-Bone Law of Cosines for PIP joint P1 between P0 and P2
+  const v02 = p2.clone().sub(p0);
+  const rawD02 = v02.length();
+  const minD02 = Math.abs(m.l1 - m.l2) + 0.04;
+  const maxD02 = (m.l1 + m.l2) * 0.992;
+  const dir02 = rawD02 > 1e-4 ? v02.clone().divideScalar(rawD02) : u.clone();
+
+  if (rawD02 > maxD02) {
+    p2.copy(p0).addScaledVector(dir02, maxD02);
+  }
+  const d02 = Math.max(minD02, Math.min(maxD02, p2.distanceTo(p0)));
+
+  const n02 = bendDir.clone().addScaledVector(dir02, -bendDir.dot(dir02));
+  if (n02.lengthSq() < 1e-4) n02.copy(n);
+  n02.normalize();
+
+  const a = (m.l1 * m.l1 - m.l2 * m.l2 + d02 * d02) / (2 * d02);
+  const h = Math.sqrt(Math.max(0.001, m.l1 * m.l1 - a * a));
+  const p1 = p0.clone().addScaledVector(dir02, a).addScaledVector(n02, h);
+  pushOutsideCube(p1, m.r1 * 0.92, n02);
+
+  // Apply meshes along P0 -> P1 -> P2 -> P3 with authentic tapering!
+  rig.knuckle.position.copy(p0);
+  rig.knuckle.scale.setScalar(m.r0 * 1.03);
+
+  positionTaperedSegment(rig.seg1, p0, p1, m.r0);
+  rig.pip.position.copy(p1);
+  rig.pip.scale.setScalar(m.r1 * 1.02);
+
+  positionTaperedSegment(rig.seg2, p1, p2, m.r1);
+  rig.dip.position.copy(p2);
+  rig.dip.scale.setScalar(m.r2 * 1.01);
+
+  positionTaperedSegment(rig.seg3, p2, p3, m.r2);
+
+  // Rounded fleshy fingertip pad
+  rig.tipPad.position.copy(p3);
+  rig.tipPad.scale.set(m.r3 * 1.02, m.r3 * 1.06, m.r3 * 0.94);
+
+  // Subtle realistic fingernail seated cleanly on the outer tip of distal phalanx (natural short proportion!)
+  const seg3Dir = p3.clone().sub(p2).normalize();
+  const dorsal = n.clone().addScaledVector(seg3Dir, -n.dot(seg3Dir));
+  if (dorsal.lengthSq() < 1e-4) dorsal.set(sign, 0.3, 0);
+  dorsal.normalize();
+  const rightVec = new THREE.Vector3().crossVectors(seg3Dir, dorsal).normalize();
+  const basis = new THREE.Matrix4().makeBasis(rightVec, seg3Dir, dorsal);
+
+  const nailHalfLen = Math.min(m.l3 * 0.34, m.r3 * 0.82);
+  const nailPos = p2.clone().lerp(p3, 0.78).addScaledVector(dorsal, m.r3 * 0.8);
+  rig.nail.position.copy(nailPos);
+  rig.nail.quaternion.setFromRotationMatrix(basis);
+  rig.nail.scale.set(m.r3 * 0.68, nailHalfLen, m.r3 * 0.18);
+
+  // Sleek glowing halo ring around fingertip ONLY when finger is active!
+  rig.activeRing.visible = isActive;
+  if (isActive) {
+    rig.activeRing.position.copy(p3);
+    rig.activeRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), seg3Dir);
+    rig.activeRing.scale.setScalar(m.r3 * 1.48);
+  }
 }
 
 function createHands3DSystem(): Hands3DSystem {
   const root = new THREE.Group();
 
-  const unitCylGeo = new THREE.CylinderGeometry(0.105, 0.122, 1, 14);
-  const knuckleGeo = new THREE.SphereGeometry(0.135, 12, 12);
-  const jointGeo = new THREE.SphereGeometry(0.118, 12, 12);
-  const tipGeo = new THREE.SphereGeometry(0.155, 16, 16);
-  const palmGeo = new THREE.CapsuleGeometry(0.46, 0.82, 8, 16);
-  const cuffGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.42, 16);
+  // Shared unit geometries (tapered cylinders for organic finger/palm narrowing!)
+  const taperedProxGeo = new THREE.CylinderGeometry(0.89, 1.0, 1, 16);
+  const taperedMidGeo = new THREE.CylinderGeometry(0.88, 1.0, 1, 16);
+  const taperedDistGeo = new THREE.CylinderGeometry(0.85, 1.0, 1, 16);
+  const palmBoneGeo = new THREE.CylinderGeometry(0.82, 0.96, 1, 14);
+  const sphereGeo = new THREE.SphereGeometry(1, 16, 14);
+  const nailGeo = new THREE.SphereGeometry(1, 14, 10);
+  const cuffGeo = new THREE.CylinderGeometry(0.95, 1.02, 1, 20);
+  const bandGeo = new THREE.TorusGeometry(1, 0.14, 10, 24);
+  const activeRingGeo = new THREE.TorusGeometry(1, 0.15, 10, 24);
 
   const disposableMats: THREE.Material[] = [];
 
-  const buildHand = (side: 'L' | 'R'): Hand3DRig => {
-    const sign = side === 'R' ? 1 : -1;
+  const buildHand = (side: 'L' | 'R'): RealisticHandRig => {
     const group = new THREE.Group();
 
     const palmMat = new THREE.MeshStandardMaterial({
-      color: side === 'R' ? 0x0c4a6e : 0x3b1f6e,
-      emissive: side === 'R' ? 0x0369a1 : 0x5b21b6,
-      emissiveIntensity: 0.22,
-      roughness: 0.42,
-      metalness: 0.18,
+      color: SKIN_PALM_HEX,
+      emissive: SKIN_WARM_EMISSIVE,
+      emissiveIntensity: 0.2,
+      roughness: 0.56,
+      metalness: 0.02,
     });
     const cuffMat = new THREE.MeshStandardMaterial({
-      color: side === 'R' ? 0x0284c7 : 0x7c3aed,
-      emissive: side === 'R' ? 0x0284c7 : 0x7c3aed,
-      emissiveIntensity: 0.28,
-      roughness: 0.35,
-      metalness: 0.25,
+      color: side === 'R' ? 0x0ea5e9 : 0x8b5cf6,
+      emissive: side === 'R' ? 0x0284c7 : 0x6d28d9,
+      emissiveIntensity: 0.35,
+      roughness: 0.32,
+      metalness: 0.15,
     });
     disposableMats.push(palmMat, cuffMat);
 
-    // Sculpted palm positioned cleanly on the side flank (never blocks Front/Top stickers!)
-    const palm = new THREE.Mesh(palmGeo, palmMat);
-    palm.scale.set(0.56, 1.0, 1.25);
-    palm.position.set(sign * 2.34, -0.38, -0.26);
-    palm.rotation.z = sign * 0.16;
-    group.add(palm);
+    // Sculpted multi-volume realistic palm
+    const palmCore = new THREE.Mesh(sphereGeo, palmMat);
+    const thenarPad = new THREE.Mesh(sphereGeo, palmMat);
+    const hypothenarPad = new THREE.Mesh(sphereGeo, palmMat);
+    const wristMesh = new THREE.Mesh(sphereGeo, palmMat);
+    const forearmMesh = new THREE.Mesh(cuffGeo, palmMat);
+    const wristBand = new THREE.Mesh(bandGeo, cuffMat);
 
-    // Glowing wrist cuff below palm
-    const cuff = new THREE.Mesh(cuffGeo, cuffMat);
-    cuff.position.set(sign * 2.52, -1.26, -0.24);
-    cuff.rotation.z = sign * 0.26;
-    group.add(cuff);
+    const metacarpalRibs: THREE.Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const rib = new THREE.Mesh(palmBoneGeo, palmMat);
+      metacarpalRibs.push(rib);
+      group.add(rib);
+    }
+    group.add(palmCore, thenarPad, hypothenarPad, wristMesh, forearmMesh, wristBand);
 
-    // Home Grip 3D anchor coordinates around the 3x3 cube ([-1.5, +1.5]^3):
-    // Thumb rests on Front lower face (F), Index perches behind top corner (UBR/UBL),
-    // Middle behind mid-back, Ring behind bottom-back (DBR/DBL), Pinky stabilizes lower corner!
-    const anchors: Record<PhysicalFinger, { base: [number, number, number]; tip: [number, number, number] }> = {
-      thumb: {
-        base: [sign * 2.16, -0.36, 0.34],
-        tip: [sign * 0.92, -0.24, 1.68],
-      },
-      index: {
-        base: [sign * 2.18, 0.44, -0.44],
-        tip: [sign * 1.15, 1.16, -1.62],
-      },
-      middle: {
-        base: [sign * 2.22, 0.04, -0.62],
-        tip: [sign * 1.18, 0.16, -1.68],
-      },
-      ring: {
-        base: [sign * 2.18, -0.44, -0.58],
-        tip: [sign * 1.14, -1.0, -1.64],
-      },
-      pinky: {
-        base: [sign * 2.14, -0.88, -0.42],
-        tip: [sign * 1.28, -1.46, -1.24],
-      },
-    };
-
-    const fingers = {} as Record<PhysicalFinger, Finger3DRig>;
+    const fingers = {} as Record<PhysicalFinger, RealisticFingerRig>;
     for (const key of FINGER_KEYS) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: side === 'R' ? 0x38bdf8 : 0xa78bfa,
-        emissive: side === 'R' ? 0x0284c7 : 0x6d28d9,
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: SKIN_HEX,
+        emissive: SKIN_WARM_EMISSIVE,
         emissiveIntensity: 0.18,
-        roughness: 0.32,
-        metalness: 0.12,
+        roughness: 0.54,
+        metalness: 0.02,
       });
-      const tipMat = new THREE.MeshStandardMaterial({
-        color: side === 'R' ? 0xbae6fd : 0xe9d5ff,
-        emissive: side === 'R' ? 0x38bdf8 : 0xa78bfa,
-        emissiveIntensity: 0.35,
-        roughness: 0.2,
-        metalness: 0.08,
+      const nailMat = new THREE.MeshStandardMaterial({
+        color: NAIL_HEX,
+        emissive: 0x261510,
+        emissiveIntensity: 0.12,
+        roughness: 0.22,
+        metalness: 0.05,
       });
-      disposableMats.push(mat, tipMat);
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: side === 'R' ? 0x22d3ee : 0xd946ef,
+        emissive: side === 'R' ? 0x22d3ee : 0xd946ef,
+        emissiveIntensity: 1.0,
+        roughness: 0.18,
+      });
+      disposableMats.push(skinMat, nailMat, ringMat);
 
-      const knuckle = new THREE.Mesh(knuckleGeo, mat);
-      const seg1 = new THREE.Mesh(unitCylGeo, mat);
-      const seg2 = new THREE.Mesh(unitCylGeo, mat);
-      const joint = new THREE.Mesh(jointGeo, mat);
-      const tipOrb = new THREE.Mesh(tipGeo, tipMat);
-      group.add(knuckle, seg1, seg2, joint, tipOrb);
+      const knuckle = new THREE.Mesh(sphereGeo, skinMat);
+      const seg1 = new THREE.Mesh(taperedProxGeo, skinMat);
+      const pip = new THREE.Mesh(sphereGeo, skinMat);
+      const seg2 = new THREE.Mesh(taperedMidGeo, skinMat);
+      const dip = new THREE.Mesh(sphereGeo, skinMat);
+      const seg3 = new THREE.Mesh(taperedDistGeo, skinMat);
+      const tipPad = new THREE.Mesh(sphereGeo, skinMat);
+      const nail = new THREE.Mesh(nailGeo, nailMat);
+      const activeRing = new THREE.Mesh(activeRingGeo, ringMat);
+      activeRing.visible = false;
 
-      const rig: Finger3DRig = {
-        basePos: new THREE.Vector3(...anchors[key].base),
-        restTip: new THREE.Vector3(...anchors[key].tip),
+      group.add(knuckle, seg1, pip, seg2, dip, seg3, tipPad, nail, activeRing);
+
+      fingers[key] = {
         knuckle,
         seg1,
+        pip,
         seg2,
-        joint,
-        tipOrb,
-        mat,
-        tipMat,
+        dip,
+        seg3,
+        tipPad,
+        nail,
+        activeRing,
+        skinMat,
+        nailMat,
+        ringMat,
       };
-      poseFinger3D(rig, side, rig.restTip);
-      fingers[key] = rig;
     }
 
     root.add(group);
-    return { group, palm, cuff, palmMat, cuffMat, fingers };
+    return {
+      group,
+      palmMat,
+      cuffMat,
+      palmCore,
+      metacarpalRibs,
+      thenarPad,
+      hypothenarPad,
+      wristMesh,
+      forearmMesh,
+      wristBand,
+      fingers,
+    };
   };
 
   const left = buildHand('L');
   const right = buildHand('R');
 
-  // Glowing 3D motion trail cylinder between trajectory start & end
-  const trailGeo = new THREE.CylinderGeometry(0.038, 0.038, 1, 10);
+  // Sleek glowing 3D motion trail & arrow for active finger trajectory
+  const trailGeo = new THREE.CylinderGeometry(0.036, 0.036, 1, 10);
   const trailMat = new THREE.MeshStandardMaterial({
     color: 0x22d3ee,
     emissive: 0x22d3ee,
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 0.9,
     roughness: 0.2,
   });
   const trailMesh = new THREE.Mesh(trailGeo, trailMat);
   trailMesh.visible = false;
   root.add(trailMesh);
 
-  // Glowing 3D directional arrow head hovering cleanly along the active finger flick
   const arrowGroup = new THREE.Group();
   const arrowMat = new THREE.MeshStandardMaterial({
     color: 0x22d3ee,
     emissive: 0x22d3ee,
-    emissiveIntensity: 0.9,
+    emissiveIntensity: 0.95,
     roughness: 0.18,
   });
   disposableMats.push(trailMat, arrowMat);
-  const shaftGeo = new THREE.CylinderGeometry(0.058, 0.058, 0.72, 12);
-  const headGeo = new THREE.ConeGeometry(0.16, 0.36, 14);
+  const shaftGeo = new THREE.CylinderGeometry(0.056, 0.056, 0.68, 12);
+  const headGeo = new THREE.ConeGeometry(0.165, 0.36, 14);
   const shaft = new THREE.Mesh(shaftGeo, arrowMat);
   const head = new THREE.Mesh(headGeo, arrowMat);
-  head.position.y = 0.52;
+  head.position.y = 0.5;
   arrowGroup.add(shaft, head);
   arrowGroup.visible = false;
   root.add(arrowGroup);
@@ -299,12 +536,15 @@ function createHands3DSystem(): Hands3DSystem {
     trailMesh,
     trailMat,
     dispose: () => {
-      unitCylGeo.dispose();
-      knuckleGeo.dispose();
-      jointGeo.dispose();
-      tipGeo.dispose();
-      palmGeo.dispose();
+      taperedProxGeo.dispose();
+      taperedMidGeo.dispose();
+      taperedDistGeo.dispose();
+      palmBoneGeo.dispose();
+      sphereGeo.dispose();
+      nailGeo.dispose();
       cuffGeo.dispose();
+      bandGeo.dispose();
+      activeRingGeo.dispose();
       trailGeo.dispose();
       shaftGeo.dispose();
       headGeo.dispose();
@@ -313,152 +553,178 @@ function createHands3DSystem(): Hands3DSystem {
   };
 }
 
+function posePalmAndWrist(handRig: RealisticHandRig, side: 'L' | 'R', layout: ScaledHandLayout): void {
+  const sign = side === 'R' ? 1 : -1;
+  const { sL, sW, wristPos, forearmEnd, palmCenter, knuckles } = layout;
+
+  // Orient palm plane cleanly between wrist and middle knuckle
+  const palmDir = knuckles.middle.clone().sub(wristPos).normalize();
+  const palmUp = knuckles.index.clone().sub(knuckles.pinky).normalize();
+  const palmOut = new THREE.Vector3().crossVectors(palmUp, palmDir).normalize();
+  if (palmOut.x * sign < 0) palmOut.negate();
+  const orthoUp = new THREE.Vector3().crossVectors(palmDir, palmOut).normalize();
+  const palmBasis = new THREE.Matrix4().makeBasis(palmOut, palmDir, orthoUp);
+
+  // Main sculpted palm pillow (exact human proportions: ~24mm thick × ~88mm long × ~80mm wide)
+  handRig.palmCore.position.copy(palmCenter);
+  handRig.palmCore.quaternion.setFromRotationMatrix(palmBasis);
+  handRig.palmCore.scale.set(
+    12.5 * sW * MM_TO_THREE,
+    42.0 * sL * MM_TO_THREE,
+    36.0 * sW * MM_TO_THREE
+  );
+
+  // 4 organic metacarpal bridges connecting wrist heel cleanly into each knuckle
+  const fourFingers: PhysicalFinger[] = ['index', 'middle', 'ring', 'pinky'];
+  const ribWidths = [10.0, 10.5, 9.8, 8.8];
+  fourFingers.forEach((fk, idx) => {
+    const start = wristPos.clone().addScaledVector(orthoUp, (1.5 - idx) * 11 * sW * MM_TO_THREE);
+    positionTaperedSegment(handRig.metacarpalRibs[idx], start, knuckles[fk], ribWidths[idx] * sW * MM_TO_THREE);
+  });
+
+  // Plump Thenar Eminence (thumb muscle pad smoothly uniting palm & thumb base!)
+  const thenarPos = wristPos.clone().lerp(knuckles.thumb, 0.58);
+  thenarPos.addScaledVector(palmOut, -4 * sW * MM_TO_THREE);
+  handRig.thenarPad.position.copy(thenarPos);
+  handRig.thenarPad.quaternion.setFromRotationMatrix(palmBasis);
+  handRig.thenarPad.scale.set(
+    13.5 * sW * MM_TO_THREE,
+    24.0 * sL * MM_TO_THREE,
+    17.5 * sW * MM_TO_THREE
+  );
+
+  // Hypothenar cushion (pinky-side heel of palm)
+  const hypoPos = wristPos.clone().lerp(knuckles.pinky, 0.52);
+  handRig.hypothenarPad.position.copy(hypoPos);
+  handRig.hypothenarPad.quaternion.setFromRotationMatrix(palmBasis);
+  handRig.hypothenarPad.scale.set(
+    11.5 * sW * MM_TO_THREE,
+    26.0 * sL * MM_TO_THREE,
+    14.5 * sW * MM_TO_THREE
+  );
+
+  // Sculpted Wrist & Short Tapered Forearm Stub
+  const wristRadius = 21.5 * sW * MM_TO_THREE;
+  handRig.wristMesh.position.copy(wristPos);
+  handRig.wristMesh.quaternion.setFromRotationMatrix(palmBasis);
+  handRig.wristMesh.scale.set(wristRadius * 0.72, wristRadius * 0.88, wristRadius * 1.18);
+
+  const armDir = forearmEnd.clone().sub(wristPos);
+  const armLen = Math.max(0.2, armDir.length());
+  handRig.forearmMesh.position.copy(wristPos).lerp(forearmEnd, 0.5);
+  handRig.forearmMesh.quaternion.setFromUnitVectors(UP_AXIS, armDir.clone().normalize());
+  handRig.forearmMesh.scale.set(wristRadius * 0.82, armLen, wristRadius * 1.06);
+
+  // Subtle sporty wrist cuff band (Left = violet, Right = cyan) right at wrist crease
+  const bandPos = wristPos.clone().lerp(forearmEnd, 0.25);
+  handRig.wristBand.position.copy(bandPos);
+  handRig.wristBand.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), armDir.clone().normalize());
+  handRig.wristBand.scale.set(wristRadius * 0.94, wristRadius * 1.06, wristRadius * 0.7);
+}
+
 function gripToWristAngleX(grip: WristGrip): number {
-  if (grip === 'thumb-top') return -0.58;
-  if (grip === 'thumb-bottom') return 0.58;
+  if (grip === 'thumb-top') return -0.56;
+  if (grip === 'thumb-bottom') return 0.56;
   return 0;
 }
 
 /**
- * Computes exact 3D start -> end fingertip sweep trajectory for a given move & finger.
+ * Exact 3D real-millimeter fingertip sweep trajectories around the 55.5 mm WRM V11!
  */
 function getFinger3DTrajectory(
   step: MoveExecutionStep,
   side: 'L' | 'R',
   finger: PhysicalFinger,
-  restTip: THREE.Vector3
+  layout: ScaledHandLayout
 ): { from: THREE.Vector3; to: THREE.Vector3 } {
   const b = step.base;
   const amt = step.amount;
+  const rMm = BASE_FINGER_MM[finger].r3 * layout.sW;
+  const surf = CUBE_HALF_MM + rMm * 0.86;
 
-  // U / u moves
   if (b === 'U' || b === 'u') {
     if (amt === 1) {
       if (side === 'L' && finger === 'index') {
         // Push U (Left Index pushes UFL backward!)
-        return {
-          from: new THREE.Vector3(-1.14, 1.15, 1.6),
-          to: new THREE.Vector3(-1.42, 1.15, 0.25),
-        };
+        return { from: mmVec(-20, 20, surf), to: mmVec(-26, 20, 6) };
       }
       if (step.motion === 'pull' && side === 'R' && finger === 'index') {
         // Pinch U (Right Index hooks UFR and pulls left!)
-        return {
-          from: new THREE.Vector3(1.16, 1.15, 1.6),
-          to: new THREE.Vector3(-0.05, 1.15, 1.68),
-        };
+        return { from: mmVec(21, 20, surf), to: mmVec(-2, 20, surf + 2) };
       }
-      // Standard Right Index U flick (UBR -> UB)
-      return {
-        from: new THREE.Vector3(1.2, 1.16, -1.6),
-        to: new THREE.Vector3(-0.24, 1.16, -1.68),
-      };
+      return { from: mmVec(21, 20, -surf), to: mmVec(-5, 20, -(surf + 2)) };
     }
     if (amt === 3) {
       if (side === 'R' && finger === 'index') {
-        // Push U' (Right Index pushes UFR backward!)
-        return {
-          from: new THREE.Vector3(1.14, 1.15, 1.6),
-          to: new THREE.Vector3(1.42, 1.15, 0.25),
-        };
+        return { from: mmVec(20, 20, surf), to: mmVec(26, 20, 6) };
       }
-      // Standard Left Index U' flick (UBL -> UB)
-      return {
-        from: new THREE.Vector3(-1.2, 1.16, -1.6),
-        to: new THREE.Vector3(0.24, 1.16, -1.68),
-      };
+      return { from: mmVec(-21, 20, -surf), to: mmVec(5, 20, -(surf + 2)) };
     }
     // U2 Double-Flick (Index -> Middle rapid sweep across U-back!)
     const sign = side === 'R' ? 1 : -1;
-    const yOff = finger === 'middle' ? 1.02 : 1.24;
-    return {
-      from: new THREE.Vector3(sign * 1.22, yOff, -1.6),
-      to: new THREE.Vector3(-sign * 0.3, yOff, -1.68),
-    };
+    const yMm = finger === 'middle' ? 17.5 : 21.5;
+    return { from: mmVec(sign * 21.5, yMm, -surf), to: mmVec(-sign * 6.5, yMm, -(surf + 2.5)) };
   }
 
-  // F / f moves
   if (b === 'F' || b === 'f') {
     if (amt === 1) {
-      return {
-        from: new THREE.Vector3(1.06, 1.28, 1.54),
-        to: new THREE.Vector3(1.26, -0.05, 1.62),
-      };
+      return { from: mmVec(19.5, 23, surf), to: mmVec(23.5, -1, surf + 2) };
     }
     if (amt === 3) {
       if (side === 'R' && finger === 'thumb') {
-        return {
-          from: new THREE.Vector3(0.95, -0.92, 1.66),
-          to: new THREE.Vector3(1.1, 0.48, 1.66),
-        };
+        return { from: mmVec(17.5, -17, surf), to: mmVec(20, 9, surf + 1.5) };
       }
-      return {
-        from: new THREE.Vector3(-1.06, 1.28, 1.54),
-        to: new THREE.Vector3(-1.26, -0.05, 1.62),
-      };
+      return { from: mmVec(-19.5, 23, surf), to: mmVec(-23.5, -1, surf + 2) };
     }
-    return {
-      from: new THREE.Vector3(1.06, 1.28, 1.54),
-      to: new THREE.Vector3(1.2, -0.38, 1.62),
-    };
+    return { from: mmVec(19.5, 23, surf), to: mmVec(22, -7, surf + 2) };
   }
 
-  // D / d moves
   if (b === 'D' || b === 'd') {
     if (amt === 1) {
-      return {
-        from: new THREE.Vector3(-1.18, -1.1, -1.6),
-        to: new THREE.Vector3(0.2, -1.1, -1.68),
-      };
+      return { from: mmVec(-21, -20, -surf), to: mmVec(4, -20, -(surf + 2)) };
     }
-    return {
-      from: new THREE.Vector3(-1.18, -1.1, -1.6),
-      to: new THREE.Vector3(0.05, -1.1, -1.68),
-    };
+    return { from: mmVec(-21, -20, -surf), to: mmVec(1, -20, -(surf + 2)) };
   }
 
-  // M slice
   if (b === 'M') {
     if (amt === 1) {
-      return {
-        from: new THREE.Vector3(-0.08, 1.18, -1.6),
-        to: new THREE.Vector3(-0.08, -0.22, -1.68),
-      };
+      return { from: mmVec(-2, 21, -surf), to: mmVec(-2, -4, -(surf + 2)) };
     }
-    return {
-      from: new THREE.Vector3(-0.12, -1.18, -1.6),
-      to: new THREE.Vector3(-0.04, 0.25, -1.68),
-    };
+    return { from: mmVec(-2, -21, -surf), to: mmVec(-1, 5, -(surf + 2)) };
   }
 
-  // S slice
   if (b === 'S') {
     const sign = side === 'R' ? 1 : -1;
-    return {
-      from: new THREE.Vector3(sign * 1.16, 1.22, 0.05),
-      to: new THREE.Vector3(sign * 1.4, -0.18, 0.05),
-    };
+    return { from: mmVec(sign * (surf - 2), 22, 1), to: mmVec(sign * (surf + 1), -4, 1) };
   }
 
-  // B / b moves
   if (b === 'B' || b === 'b') {
     const sign = side === 'R' ? 1 : -1;
-    return {
-      from: new THREE.Vector3(sign * 1.1, 1.18, -1.62),
-      to: new THREE.Vector3(sign * 1.3, -0.15, -1.66),
-    };
+    return { from: mmVec(sign * 20, 21, -surf), to: mmVec(sign * 23, -3, -(surf + 1.5)) };
   }
 
-  return { from: restTip.clone(), to: restTip.clone().add(new THREE.Vector3(0, 0.25, 0)) };
+  const rest = layout.restTips[finger];
+  return { from: rest.clone(), to: rest.clone().add(new THREE.Vector3(0, 0.25, 0)) };
+}
+
+function applyMaterialOpacity(mat: THREE.MeshStandardMaterial, opacity: number): void {
+  const isTranslucent = opacity < 0.99;
+  if (mat.transparent !== isTranslucent) {
+    mat.transparent = isTranslucent;
+    mat.needsUpdate = true;
+  }
+  mat.opacity = opacity;
 }
 
 /**
- * Updates the 3D Left & Right Hand poses, active finger neon highlights, wrist angles,
- * motion trail, and 3D directional arrow for frame progress `t ∈ [0..1]`.
+ * Updates both realistic anatomical 3D hands for current `handDimensions`, `handsOpacity`,
+ * active `step`, and animation progress `t ∈ [0..1]`.
  */
 function updateHands3DFrame(
   hands: Hands3DSystem,
   step: MoveExecutionStep | null,
+  dim: HandDimensionsMm,
+  handsOpacity: number,
   t: number
 ): void {
   const clamped = Math.max(0, Math.min(1, t));
@@ -476,26 +742,30 @@ function updateHands3DFrame(
 
   (['L', 'R'] as const).forEach((side) => {
     const handRig = side === 'L' ? hands.left : hands.right;
-    const baseHex = side === 'R' ? 0x38bdf8 : 0xa78bfa;
-    const baseEmissive = side === 'R' ? 0x0284c7 : 0x6d28d9;
-    const tipBaseHex = side === 'R' ? 0xbae6fd : 0xe9d5ff;
-    const activeHex = step?.isRegrip ? 0xfbbf24 : side === 'R' ? 0x22d3ee : 0xd946ef;
-    const palmBaseHex = side === 'R' ? 0x0c4a6e : 0x3b1f6e;
+    const layout = computeHandLayout(side, dim);
+    posePalmAndWrist(handRig, side, layout);
 
+    const activeHex = step?.isRegrip ? 0xfbbf24 : side === 'R' ? 0x22d3ee : 0xd946ef;
     const sideSpecs = step ? step.activeFingers.filter((a) => a.hand === side) : [];
     const wristActive = sideSpecs.some((a) => a.finger === 'wrist');
 
-    handRig.palmMat.color.setHex(wristActive ? activeHex : palmBaseHex);
-    handRig.palmMat.emissive.setHex(wristActive ? activeHex : baseEmissive);
-    handRig.palmMat.emissiveIntensity = wristActive ? 0.65 : 0.22;
+    // Keep palm natural human skin; add soft warm highlight tint only when wrist turns!
+    handRig.palmMat.color.setHex(SKIN_PALM_HEX);
+    handRig.palmMat.emissive.setHex(wristActive ? activeHex : SKIN_WARM_EMISSIVE);
+    handRig.palmMat.emissiveIntensity = wristActive ? 0.28 : 0.18;
+    applyMaterialOpacity(handRig.palmMat, handsOpacity);
 
-    handRig.cuffMat.color.setHex(wristActive ? activeHex : baseHex);
-    handRig.cuffMat.emissive.setHex(wristActive ? activeHex : baseEmissive);
-    handRig.cuffMat.emissiveIntensity = wristActive ? 0.78 : 0.28;
+    handRig.cuffMat.color.setHex(wristActive ? activeHex : side === 'R' ? 0x0ea5e9 : 0x8b5cf6);
+    handRig.cuffMat.emissive.setHex(wristActive ? activeHex : side === 'R' ? 0x0284c7 : 0x6d28d9);
+    handRig.cuffMat.emissiveIntensity = wristActive ? 0.95 : 0.35;
+    applyMaterialOpacity(handRig.cuffMat, Math.min(1, handsOpacity + 0.2));
 
     for (const key of FINGER_KEYS) {
       const fRig = handRig.fingers[key];
       const spec = sideSpecs.find((a) => a.finger === key);
+
+      applyMaterialOpacity(fRig.skinMat, handsOpacity);
+      applyMaterialOpacity(fRig.nailMat, Math.min(1, handsOpacity + 0.15));
 
       if (spec && step) {
         let localT = ease;
@@ -508,31 +778,37 @@ function updateHands3DFrame(
           isCurrentlyFlicking = clamped >= 0.42;
         }
 
-        const traj = getFinger3DTrajectory(step, side, key, fRig.restTip);
+        const traj = getFinger3DTrajectory(step, side, key, layout);
         const curTip = traj.from.clone().lerp(traj.to, localT);
-        poseFinger3D(fRig, side, curTip);
+        poseRealisticFinger(
+          fRig,
+          side,
+          key,
+          layout.knuckles[key],
+          curTip,
+          layout.metrics[key],
+          isCurrentlyFlicking
+        );
 
-        fRig.mat.color.setHex(activeHex);
-        fRig.mat.emissive.setHex(activeHex);
-        fRig.mat.emissiveIntensity = isCurrentlyFlicking ? 0.78 : 0.35;
-
-        fRig.tipMat.color.setHex(0xffffff);
-        fRig.tipMat.emissive.setHex(activeHex);
-        fRig.tipMat.emissiveIntensity = isCurrentlyFlicking ? 1.35 : 0.5;
-        fRig.tipOrb.scale.setScalar(isCurrentlyFlicking ? 1.32 : 1.08);
+        // Keep lifelike skin visible while adding a clean subtle active highlight + glowing neon fingertip ring!
+        fRig.skinMat.color.setHex(SKIN_HEX);
+        fRig.skinMat.emissive.setHex(activeHex);
+        fRig.skinMat.emissiveIntensity = isCurrentlyFlicking ? 0.22 : 0.12;
+        fRig.ringMat.color.setHex(activeHex);
+        fRig.ringMat.emissive.setHex(activeHex);
 
         if (!arrowPlaced && isCurrentlyFlicking) {
           const dir = traj.to.clone().sub(traj.from);
           if (dir.lengthSq() > 0.04) {
-            const pFrom = traj.from.clone().multiplyScalar(1.08);
-            const pTo = traj.to.clone().multiplyScalar(1.08);
-            positionCylinderBetween(hands.trailMesh, pFrom, pTo);
+            const pFrom = traj.from.clone().multiplyScalar(1.12);
+            const pTo = traj.to.clone().multiplyScalar(1.12);
+            positionTaperedSegment(hands.trailMesh, pFrom, pTo, 1.0);
             hands.trailMat.color.setHex(activeHex);
             hands.trailMat.emissive.setHex(activeHex);
             hands.trailMesh.visible = true;
 
             const arrowPos = pFrom.clone().lerp(pTo, 0.58);
-            arrowPos.y += 0.24;
+            arrowPos.y += 0.34;
             hands.arrowGroup.position.copy(arrowPos);
             hands.arrowGroup.quaternion.setFromUnitVectors(UP_AXIS, dir.normalize());
             hands.arrowMat.color.setHex(activeHex);
@@ -542,15 +818,18 @@ function updateHands3DFrame(
           }
         }
       } else {
-        poseFinger3D(fRig, side, fRig.restTip);
-        fRig.mat.color.setHex(baseHex);
-        fRig.mat.emissive.setHex(baseEmissive);
-        fRig.mat.emissiveIntensity = 0.18;
-
-        fRig.tipMat.color.setHex(tipBaseHex);
-        fRig.tipMat.emissive.setHex(baseHex);
-        fRig.tipMat.emissiveIntensity = 0.32;
-        fRig.tipOrb.scale.setScalar(1.0);
+        poseRealisticFinger(
+          fRig,
+          side,
+          key,
+          layout.knuckles[key],
+          layout.restTips[key],
+          layout.metrics[key],
+          false
+        );
+        fRig.skinMat.color.setHex(SKIN_HEX);
+        fRig.skinMat.emissive.setHex(SKIN_WARM_EMISSIVE);
+        fRig.skinMat.emissiveIntensity = 0.18;
       }
     }
 
@@ -558,7 +837,7 @@ function updateHands3DFrame(
       const sign = side === 'R' ? 1 : -1;
       const goingUp = step.motion === 'wrist-up';
       const dir = new THREE.Vector3(0, goingUp ? 1 : -1, 0);
-      hands.arrowGroup.position.set(sign * 2.35, 1.05, 0.58);
+      hands.arrowGroup.position.set(sign * (2.6 + 0.6 * layout.sL), 1.15, 0.65);
       hands.arrowGroup.quaternion.setFromUnitVectors(UP_AXIS, dir);
       hands.arrowMat.color.setHex(activeHex);
       hands.arrowMat.emissive.setHex(activeHex);
@@ -574,10 +853,17 @@ function updateHands3DFrame(
   }
 }
 
-function computeCameraZ(aspect: number, withHands: boolean): number {
-  const baseZ = withHands ? 10.6 : 8.6;
-  const safeAspect = Math.max(0.68, aspect);
-  return safeAspect < 1.2 ? baseZ * (1.2 / safeAspect) : baseZ;
+function computeCameraZ(aspect: number, withHands: boolean, handLengthMm: number): number {
+  if (!withHands) {
+    const safeA = Math.max(0.7, aspect);
+    return safeA < 1.1 ? 8.6 * (1.1 / safeA) : 8.6;
+  }
+  // Keep 55.5mm WRM V11 cube a CONSTANT visual reference size across XS..L so user immediately sees
+  // their hand growing/shrinking relative to the cube! Gently pull back only for extra-large XL hands (>202mm).
+  const xlPullback = Math.max(0, (handLengthMm - 202) / 30) * 1.4;
+  const baseZ = 13.8 + xlPullback;
+  const safeAspect = Math.max(0.72, aspect);
+  return safeAspect < 1.24 ? baseZ * (1.24 / safeAspect) : baseZ;
 }
 
 export const Cube3D: React.FC<Cube3DProps> = ({
@@ -589,6 +875,8 @@ export const Cube3D: React.FC<Cube3DProps> = ({
   interactive = true,
   viewPreset = null,
   show3DHands = false,
+  handDimensions = DEFAULT_HAND_DIMENSIONS,
+  handsOpacity = 1.0,
   fingerStep = null,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -600,17 +888,21 @@ export const Cube3D: React.FC<Cube3DProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const show3DHandsRef = useRef<boolean>(show3DHands);
   show3DHandsRef.current = show3DHands;
+  const handDimRef = useRef<HandDimensionsMm>(handDimensions);
+  handDimRef.current = handDimensions;
+  const handsOpacityRef = useRef<number>(handsOpacity);
+  handsOpacityRef.current = handsOpacity;
   const lastNonceRef = useRef<number>(-1);
   const fingerStepRef = useRef<MoveExecutionStep | null>(fingerStep);
   fingerStepRef.current = fingerStep;
 
-  const initRotX = show3DHands ? 0.44 : 0.48;
-  const initRotY = show3DHands ? -0.36 : -0.62;
+  const initRotX = show3DHands ? 0.42 : 0.48;
+  const initRotY = show3DHands ? -0.32 : -0.62;
   const orbitRef = useRef({ rotX: initRotX, rotY: initRotY, targetX: initRotX, targetY: initRotY });
 
   const animStateRef = useRef<{
     running: boolean;
-    startTime: number; // -1 = latch on first RAF frame (fixes negative elapsed backwards-snap blur!)
+    startTime: number; // -1 = latch on first RAF frame (eliminates negative elapsed backwards-snap blur!)
     duration: number;
     spec: MoveAnimSpec | null;
     attached: THREE.Group[];
@@ -643,8 +935,12 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     const initW = Math.max(120, el.clientWidth || 320);
     const initH = Math.max(120, el.clientHeight || height);
     const aspect = initW / initH;
-    const camera = new THREE.PerspectiveCamera(34, aspect, 0.1, 100);
-    camera.position.set(0, 0, computeCameraZ(aspect, show3DHandsRef.current));
+    const camera = new THREE.PerspectiveCamera(34, aspect, 0.1, 120);
+    camera.position.set(
+      0,
+      show3DHandsRef.current ? -0.28 : 0,
+      computeCameraZ(aspect, show3DHandsRef.current, handDimRef.current.lengthMm)
+    );
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -660,17 +956,17 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
-    // Studio lighting: crisp highlights on cube stickers AND both 3D hands
-    const ambient = new THREE.AmbientLight(0xffffff, 0.96);
+    // Warm studio 3-point lighting for natural human skin & glossy WRM V11 UV-coated tiles
+    const ambient = new THREE.AmbientLight(0xfff5ee, 0.88);
     scene.add(ambient);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0.84);
-    keyLight.position.set(5, 8, 9);
+    const keyLight = new THREE.DirectionalLight(0xfffaf5, 0.95);
+    keyLight.position.set(6, 9, 10);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.48);
-    fillLight.position.set(-7, 3, 6);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.48);
+    fillLight.position.set(-8, 4, 6);
     scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xc4b5fd, 0.42);
-    rimLight.position.set(0, -5, -8);
+    const rimLight = new THREE.DirectionalLight(0xfde68a, 0.36);
+    rimLight.position.set(0, -4, -9);
     scene.add(rimLight);
 
     const orbitGroup = new THREE.Group();
@@ -684,7 +980,7 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     const coreGeo = new THREE.SphereGeometry(1.16, 20, 20);
     const coreMat = new THREE.MeshStandardMaterial({
       color: 0x090c12,
-      roughness: 0.75,
+      roughness: 0.72,
       metalness: 0.1,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
@@ -694,20 +990,23 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     cubeRoot.add(pivot);
     pivotRef.current = pivot;
 
-    // Articulated 3D Left & Right Hands attached inside orbitGroup so user can drag-orbit around BOTH cube & hands!
+    // Lifelike real-scale 3D Human Hands attached inside orbitGroup so user orbits cube + hands together!
     const hands = createHands3DSystem();
     hands.root.visible = show3DHandsRef.current;
+    if (show3DHandsRef.current) {
+      updateHands3DFrame(hands, fingerStepRef.current, handDimRef.current, handsOpacityRef.current, 0.72);
+    }
     orbitGroup.add(hands.root);
     handsRef.current = hands;
 
-    // Build 26 cubies
-    const bodyGeo = new THREE.BoxGeometry(0.94, 0.94, 0.94);
+    // Build 26 WRM V11 cubies (3.0 units = 55.5 mm, 1 cubie = 18.5 mm)
+    const bodyGeo = new THREE.BoxGeometry(0.945, 0.945, 0.945);
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x0f131a,
-      roughness: 0.42,
+      color: 0x0e1218,
+      roughness: 0.38,
       metalness: 0.12,
     });
-    const stickerGeo = createRoundedStickerGeometry(0.81, 0.11);
+    const stickerGeo = createRoundedStickerGeometry(0.835, 0.125);
 
     const cubieMap = new Map<string, THREE.Group>();
     const cubieList: Array<{ group: THREE.Group; pos: [number, number, number] }> = [];
@@ -728,17 +1027,17 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     }
     cubieGroupsRef.current = cubieList;
 
-    // Attach 54 stickers to their exact cubies
+    // Attach 54 glossy UV-coated tiles to their exact cubies
     const meshes: THREE.Mesh[] = new Array(54);
     for (const sc of STICKER_COORDS) {
       const cubie = cubieMap.get(`${sc.pos[0]},${sc.pos[1]},${sc.pos[2]}`)!;
       const mat = new THREE.MeshStandardMaterial({
         color: COLORS[stickers[sc.index]]?.hex ?? '#ffffff',
-        roughness: 0.22,
-        metalness: 0.04,
+        roughness: 0.18,
+        metalness: 0.05,
       });
       const mesh = new THREE.Mesh(stickerGeo, mat);
-      const offset = 0.478;
+      const offset = 0.48;
       mesh.position.set(sc.normal[0] * offset, sc.normal[1] * offset, sc.normal[2] * offset);
 
       if (sc.normal[0] === 1) mesh.rotation.y = Math.PI / 2;
@@ -784,7 +1083,7 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
 
-    // Crisp Retina ResizeObserver with aspect-aware framing
+    // Crisp Retina ResizeObserver with real-scale hand framing
     const ro = new ResizeObserver(() => {
       if (!el) return;
       const w = el.clientWidth;
@@ -792,7 +1091,11 @@ export const Cube3D: React.FC<Cube3DProps> = ({
       if (w > 0 && h > 0) {
         const nextAspect = w / h;
         camera.aspect = nextAspect;
-        camera.position.z = computeCameraZ(nextAspect, show3DHandsRef.current);
+        camera.position.z = computeCameraZ(
+          nextAspect,
+          show3DHandsRef.current,
+          handDimRef.current.lengthMm
+        );
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(w, h, false);
@@ -812,7 +1115,6 @@ export const Cube3D: React.FC<Cube3DProps> = ({
 
       const anim = animStateRef.current;
       if (anim.running && anim.spec && pivotRef.current && cubeRootRef.current) {
-        // Latch exact RAF timestamp on frame 0 so elapsed is NEVER negative (eliminates backwards-snap blur!)
         if (anim.startTime < 0) anim.startTime = now;
         const elapsed = Math.max(0, now - anim.startTime);
         const t = Math.min(1, elapsed / anim.duration);
@@ -820,7 +1122,13 @@ export const Cube3D: React.FC<Cube3DProps> = ({
         pivotRef.current.setRotationFromAxisAngle(anim.spec.axis, anim.spec.angle * eased);
 
         if (handsRef.current && handsRef.current.root.visible) {
-          updateHands3DFrame(handsRef.current, fingerStepRef.current, t);
+          updateHands3DFrame(
+            handsRef.current,
+            fingerStepRef.current,
+            handDimRef.current,
+            handsOpacityRef.current,
+            t
+          );
         }
 
         if (t >= 1) {
@@ -845,7 +1153,13 @@ export const Cube3D: React.FC<Cube3DProps> = ({
           }
         }
       } else if (handsRef.current && handsRef.current.root.visible) {
-        updateHands3DFrame(handsRef.current, fingerStepRef.current, 0.72);
+        updateHands3DFrame(
+          handsRef.current,
+          fingerStepRef.current,
+          handDimRef.current,
+          handsOpacityRef.current,
+          0.72
+        );
       }
 
       renderer.render(scene, camera);
@@ -870,26 +1184,31 @@ export const Cube3D: React.FC<Cube3DProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Dynamically toggle 3D hands visibility & aspect-aware camera framing
+  // Dynamically update 3D hands visibility, real-world mm dimensions, X-Ray opacity, and camera framing
   useEffect(() => {
     if (handsRef.current) {
       handsRef.current.root.visible = show3DHands;
       if (show3DHands) {
-        updateHands3DFrame(handsRef.current, fingerStepRef.current, 0.72);
+        updateHands3DFrame(handsRef.current, fingerStepRef.current, handDimensions, handsOpacity, 0.72);
       }
     }
     if (cameraRef.current) {
-      cameraRef.current.position.z = computeCameraZ(cameraRef.current.aspect, show3DHands);
+      cameraRef.current.position.y = show3DHands ? -0.28 : 0;
+      cameraRef.current.position.z = computeCameraZ(
+        cameraRef.current.aspect,
+        show3DHands,
+        handDimensions.lengthMm
+      );
       cameraRef.current.updateProjectionMatrix();
     }
-  }, [show3DHands, fingerStep]);
+  }, [show3DHands, fingerStep, handDimensions, handsOpacity]);
 
   // View presets
   useEffect(() => {
     if (!viewPreset) return;
     if (viewPreset === 'hands') {
-      orbitRef.current.targetX = 0.44;
-      orbitRef.current.targetY = -0.36;
+      orbitRef.current.targetX = 0.42;
+      orbitRef.current.targetY = -0.32;
     } else if (viewPreset === 'cfop') {
       orbitRef.current.targetX = 0.48;
       orbitRef.current.targetY = -0.62;
@@ -898,17 +1217,16 @@ export const Cube3D: React.FC<Cube3DProps> = ({
       orbitRef.current.targetY = 0;
     } else if (viewPreset === 'bottom') {
       orbitRef.current.targetX = -1.12;
-      orbitRef.current.targetY = -0.36;
+      orbitRef.current.targetY = -0.32;
     } else if (viewPreset === 'back') {
-      orbitRef.current.targetX = 0.42;
-      orbitRef.current.targetY = 2.74;
+      orbitRef.current.targetX = 0.36;
+      orbitRef.current.targetY = 2.78;
     }
   }, [viewPreset]);
 
   // Update stickers & trigger crisp non-overlapping turn animation ONLY on fresh `activeMove.nonce`!
   useEffect(() => {
     const anim = animStateRef.current;
-    // Always cleanly settle any ongoing animation back to exact integer cubie coordinates first
     if (anim.running && pivotRef.current && cubeRootRef.current) {
       pivotRef.current.rotation.set(0, 0, 0);
       pivotRef.current.quaternion.identity();
@@ -950,7 +1268,7 @@ export const Cube3D: React.FC<Cube3DProps> = ({
           }
         }
         anim.running = true;
-        anim.startTime = -1; // Latched cleanly inside RAF loop
+        anim.startTime = -1;
         anim.duration = Math.max(120, animationDurationMs);
         anim.spec = spec;
         anim.attached = attached;

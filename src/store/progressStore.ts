@@ -1,4 +1,6 @@
 import type { ColorCode } from '../cube/types';
+import { DEFAULT_HAND_DIMENSIONS } from '../data/handModel';
+import type { HandDimensionsMm } from '../data/handModel';
 import type { SolveMethod } from '../solver/types';
 
 export type MasteryLevel = 'unlearned' | 'learning' | 'mastered';
@@ -43,6 +45,7 @@ export interface ProgressState {
   battleStats: Record<string, BattleOpponentRecord>;
   fingertrickMastery: Record<string, MasteryLevel>;
   drillStats: Record<string, DrillBestRecord>;
+  handDimensions: HandDimensionsMm;
 }
 
 const STORAGE_KEY = 'rubiks_cfop_studio_progress_v1';
@@ -56,6 +59,7 @@ const DEFAULT_STATE: ProgressState = {
   battleStats: {},
   fingertrickMastery: {},
   drillStats: {},
+  handDimensions: { ...DEFAULT_HAND_DIMENSIONS },
 };
 
 export function loadProgress(): ProgressState {
@@ -72,6 +76,9 @@ export function loadProgress(): ProgressState {
       battleStats: parsed.battleStats ?? {},
       fingertrickMastery: parsed.fingertrickMastery ?? {},
       drillStats: parsed.drillStats ?? {},
+      handDimensions: parsed.handDimensions
+        ? { ...DEFAULT_HAND_DIMENSIONS, ...parsed.handDimensions }
+        : { ...DEFAULT_HAND_DIMENSIONS },
     };
   } catch {
     return { ...DEFAULT_STATE };

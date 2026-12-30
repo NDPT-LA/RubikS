@@ -43,6 +43,15 @@ import type {
   FingertrickTier,
   MoveExecutionStep,
 } from '../data/fingertricks';
+import {
+  HAND_SIZE_PRESETS,
+  WRM_V11_NAME,
+  WRM_V11_SIZE_MM,
+  clampHandDimensions,
+  estimatePalmWidthMm,
+  getHandFitAdviceVi,
+} from '../data/handModel';
+import type { HandDimensionsMm } from '../data/handModel';
 import { formatDurationMs } from '../store/progressStore';
 import type { DrillBestRecord, MasteryLevel } from '../store/progressStore';
 import { Cube3D } from './Cube3D';
@@ -52,8 +61,10 @@ import { HandVisualizer } from './HandVisualizer';
 interface FingertrickStudioProps {
   fingertrickMastery: Record<string, MasteryLevel>;
   drillStats: Record<string, DrillBestRecord>;
+  handDimensions: HandDimensionsMm;
   onSetFingertrickMastery: (lessonId: string, level: MasteryLevel) => void;
   onRecordDrillResult: (drillId: string, tps: number, ms: number) => void;
+  onSetHandDimensions: (dim: HandDimensionsMm) => void;
 }
 
 type StudioSubTab = 'lessons' | 'analyzer' | 'drills';
@@ -129,12 +140,24 @@ function getTpsRank(tps: number, drill: FingertrickDrill): { label: string; badg
 export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
   fingertrickMastery,
   drillStats,
+  handDimensions,
   onSetFingertrickMastery,
   onRecordDrillResult,
+  onSetHandDimensions,
 }) => {
   const [subTab, setSubTab] = useState<StudioSubTab>('lessons');
   const [show3DHands, setShow3DHands] = useState(true);
+  const [handsXRay, setHandsXRay] = useState(false);
   const [cubeViewPreset, setCubeViewPreset] = useState<CubeViewPreset>('hands');
+  const [lengthInput, setLengthInput] = useState<string>(String(handDimensions.lengthMm));
+  const [widthInput, setWidthInput] = useState<string>(String(handDimensions.widthMm));
+  const handsOpacity = handsXRay ? 0.5 : 1.0;
+  const handFit = useMemo(() => getHandFitAdviceVi(handDimensions), [handDimensions]);
+
+  useEffect(() => {
+    setLengthInput(String(handDimensions.lengthMm));
+    setWidthInput(String(handDimensions.widthMm));
+  }, [handDimensions.lengthMm, handDimensions.widthMm]);
 
   // =========================================================================
   // SUB-TAB 1: 20-LESSON STRUCTURED CURRICULUM
@@ -522,6 +545,121 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
             Phòng tập TPS &amp; Metronome ({FINGERTRICK_DRILLS.length} Drill)
           </button>
         </div>
+
+        {/* Real-World 1:1 Scale Selector: MoYu WeiLong WRM V11 (55.5 mm) vs Human Hand Size */}
+        <div className="bg-[#0b0e14]/90 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold">
+                🧊 {WRM_V11_NAME} · {WRM_V11_SIZE_MM} mm
+              </span>
+              <span className="text-[11px] font-bold text-slate-400">Size tay 3D (Tỷ lệ thật):</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {HAND_SIZE_PRESETS.map((p) => {
+                  const active = handDimensions.preset === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      title={p.descVi}
+                      onClick={() =>
+                        onSetHandDimensions({
+                          preset: p.id,
+                          lengthMm: p.lengthMm,
+                          widthMm: p.widthMm,
+                        })
+                      }
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                          : 'bg-[#111622] text-slate-300 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      {p.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Exact Custom Millimeter Inputs */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <label className="flex items-center gap-1.5 text-slate-300 font-semibold">
+                <span>Dài tay:</span>
+                <input
+                  type="number"
+                  min={135}
+                  max={235}
+                  value={lengthInput}
+                  onChange={(e) => {
+                    const txt = e.target.value;
+                    setLengthInput(txt);
+                    const rawL = Number(txt);
+                    if (Number.isFinite(rawL) && rawL >= 135 && rawL <= 235) {
+                      const estW = estimatePalmWidthMm(rawL);
+                      onSetHandDimensions({
+                        preset: 'custom',
+                        lengthMm: Math.round(rawL),
+                        widthMm: estW,
+                      });
+                    }
+                  }}
+                  onBlur={() => {
+                    const rawL = Number(lengthInput);
+                    const clamped = clampHandDimensions(rawL, estimatePalmWidthMm(Number.isFinite(rawL) ? rawL : handDimensions.lengthMm));
+                    setLengthInput(String(clamped.lengthMm));
+                    setWidthInput(String(clamped.widthMm));
+                    onSetHandDimensions({
+                      preset: 'custom',
+                      lengthMm: clamped.lengthMm,
+                      widthMm: clamped.widthMm,
+                    });
+                  }}
+                  className="w-16 px-2 py-1 rounded-lg bg-[#111622] border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-xs text-cyan-200 text-center"
+                />
+                <span className="text-slate-500 font-mono">mm</span>
+              </label>
+              <label className="flex items-center gap-1.5 text-slate-300 font-semibold">
+                <span>Rộng lòng:</span>
+                <input
+                  type="number"
+                  min={60}
+                  max={115}
+                  value={widthInput}
+                  onChange={(e) => {
+                    const txt = e.target.value;
+                    setWidthInput(txt);
+                    const rawW = Number(txt);
+                    if (Number.isFinite(rawW) && rawW >= 60 && rawW <= 115) {
+                      onSetHandDimensions({
+                        preset: 'custom',
+                        lengthMm: handDimensions.lengthMm,
+                        widthMm: Math.round(rawW),
+                      });
+                    }
+                  }}
+                  onBlur={() => {
+                    const clamped = clampHandDimensions(handDimensions.lengthMm, Number(widthInput));
+                    setWidthInput(String(clamped.widthMm));
+                    onSetHandDimensions({
+                      preset: 'custom',
+                      lengthMm: clamped.lengthMm,
+                      widthMm: clamped.widthMm,
+                    });
+                  }}
+                  className="w-15 px-2 py-1 rounded-lg bg-[#111622] border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-xs text-cyan-200 text-center"
+                />
+                <span className="text-slate-500 font-mono">mm</span>
+              </label>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] font-bold">
+                {handFit.ratioLabel}
+              </span>
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-400 leading-snug">
+            📏 <strong className="text-slate-300">Cách đo tay:</strong> Dài tay = từ nếp gấp cổ tay đến đỉnh ngón giữa · Rộng lòng = ngang 4 khớp gốc ngón tay. {handFit.tipVi}
+          </div>
+        </div>
       </div>
 
       {/* ===================================================================== */}
@@ -674,19 +812,35 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
               {/* 3D Cube + Articulated 3D Hands + 2D 10-Finger Visualizer */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
                 <div className="md:col-span-6 rounded-2xl bg-[#090c12] border border-slate-800 overflow-hidden flex flex-col justify-between">
-                  {/* 3D Hands Toggle + Camera Angle Bar */}
+                  {/* 3D Hands Toggle + X-Ray + Camera Angle Bar */}
                   <div className="px-2.5 py-2 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 bg-[#0c1018]">
-                    <button
-                      type="button"
-                      onClick={() => setShow3DHands((v) => !v)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
-                        show3DHands
-                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
-                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShow3DHands((v) => !v)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                          show3DHands
+                            ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                      </button>
+                      {show3DHands && (
+                        <button
+                          type="button"
+                          onClick={() => setHandsXRay((v) => !v)}
+                          title="Chế độ bán trong suốt để nhìn xuyên qua ngón tay vào màu mặt cube"
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                            handsXRay
+                              ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {handsXRay ? '👁️ X-Ray' : '👁️ Da thật'}
+                        </button>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1">
                       {(
                         [
@@ -716,17 +870,20 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                     activeMove={lessonAnim}
                     animationDurationMs={Math.max(130, Math.min(680, Math.round(lessonSpeedMs * 0.76)))}
                     show3DHands={show3DHands}
+                    handDimensions={handDimensions}
+                    handsOpacity={handsOpacity}
                     fingerStep={lessonActiveStep}
                     viewPreset={cubeViewPreset}
-                    height={285}
+                    height={300}
                   />
-                  <div className="px-3 py-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+                  <div className="px-3 py-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-1 text-[10px]">
                     <span className="text-slate-400">
                       Bài lặp:{' '}
                       <strong className="font-mono text-cyan-300">{selectedLesson.drillAlg}</strong>
+                      <span className="text-slate-500 ml-1">(×{selectedLesson.cycleOrder})</span>
                     </span>
                     <span className="text-slate-500 font-mono">
-                      ×{selectedLesson.cycleOrder} tự hồi
+                      WRM V11 55.5mm · Tay {handDimensions.lengthMm}×{handDimensions.widthMm}mm
                     </span>
                   </div>
                 </div>
@@ -1040,17 +1197,32 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
             <div className="lg:col-span-5 bg-[#111622] border border-slate-800 rounded-2xl p-4 space-y-3">
               <div className="rounded-xl bg-[#090c12] border border-slate-800 overflow-hidden">
                 <div className="px-2.5 py-2 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 bg-[#0c1018]">
-                  <button
-                    type="button"
-                    onClick={() => setShow3DHands((v) => !v)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
-                      show3DHands
-                        ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
-                        : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShow3DHands((v) => !v)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                        show3DHands
+                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                    </button>
+                    {show3DHands && (
+                      <button
+                        type="button"
+                        onClick={() => setHandsXRay((v) => !v)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                          handsXRay
+                            ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {handsXRay ? '👁️ X-Ray' : '👁️ Da thật'}
+                      </button>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1">
                     {(
                       [
@@ -1080,9 +1252,11 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                   activeMove={anAnim}
                   animationDurationMs={Math.max(130, Math.min(680, Math.round(anSpeedMs * 0.76)))}
                   show3DHands={show3DHands}
+                  handDimensions={handDimensions}
+                  handsOpacity={handsOpacity}
                   fingerStep={anActiveStep}
                   viewPreset={cubeViewPreset}
-                  height={285}
+                  height={300}
                 />
               </div>
 
@@ -1498,17 +1672,32 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="md:col-span-6 rounded-xl bg-[#090c12] border border-slate-800 overflow-hidden">
                   <div className="px-2.5 py-1.5 border-b border-slate-800/80 flex items-center justify-between gap-1.5 bg-[#0c1018]">
-                    <button
-                      type="button"
-                      onClick={() => setShow3DHands((v) => !v)}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
-                        show3DHands
-                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
-                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShow3DHands((v) => !v)}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                          show3DHands
+                            ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                      </button>
+                      {show3DHands && (
+                        <button
+                          type="button"
+                          onClick={() => setHandsXRay((v) => !v)}
+                          className={`px-1.5 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                            handsXRay
+                              ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {handsXRay ? 'X-Ray' : 'Da thật'}
+                        </button>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1">
                       {(
                         [
@@ -1537,9 +1726,11 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                     activeMove={drillAnim}
                     animationDurationMs={235}
                     show3DHands={show3DHands}
+                    handDimensions={handDimensions}
+                    handsOpacity={handsOpacity}
                     fingerStep={drillActiveStep}
                     viewPreset={cubeViewPreset}
-                    height={245}
+                    height={265}
                   />
                 </div>
                 <div className="md:col-span-6">
