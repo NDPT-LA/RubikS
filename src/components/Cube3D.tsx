@@ -95,7 +95,7 @@ function computeCameraZ(aspect: number, withHands: boolean, handLengthMm: number
   // Keep 55.5mm WRM V11 cube a CONSTANT reference size across XS..L so user immediately sees
   // their real-scale human hands shrink/grow around the cube! Gently pull back only for XL (>202mm).
   const xlPullback = Math.max(0, (handLengthMm - 202) / 30) * 1.4;
-  const baseZ = 14.8 + xlPullback;
+  const baseZ = 15.6 + xlPullback;
   const safeAspect = Math.max(0.72, aspect);
   return safeAspect < 1.24 ? baseZ * (1.24 / safeAspect) : baseZ;
 }

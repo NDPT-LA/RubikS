@@ -49,12 +49,12 @@ Giơ cục Rubik thật lên trước Webcam để **AI 2 tầng (ONNX WebGPU/WA
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/images/preview-fingertrick-real-hands-front.png" alt="Học Viện Fingertrick với bàn tay người thật 3D 25 khớp xương tỷ lệ 1:1 chuẩn MoYu WeiLong WRM V11 55.5mm" width="100%">
-      <p align="center"><sub><b>🖐️ Học Viện Fingertrick (Bàn Tay Người Thật 3D · 25 Khớp Xương)</b> — Lưới giải phẫu liền khối 2,314 đa giác + vật liệu da PBR có lỗ chân lông/móng tay bóng, tỷ lệ 1:1 chuẩn <code>WRM V11 55.5mm</code>, chọn size <code>XS → XL</code> hoặc nhập trực tiếp <code>mm</code>!</sub></p>
+      <img src="docs/images/preview-fingertrick-bio-front.png" alt="Học Viện Fingertrick với bàn tay người thật 3D cơ sinh học Home Grip chuẩn MoYu WeiLong WRM V11 55.5mm" width="100%">
+      <p align="center"><sub><b>🖐️ Học Viện Fingertrick (Bàn Tay Người Thật 3D · Động Học Ngược IK 25 Khớp)</b> — Tư thế Home Grip mở chữ V tự nhiên, tỷ lệ 1:1 chuẩn <code>WRM V11 55.5mm</code>, chọn size <code>XS → XL</code> hoặc nhập chính xác <code>mm</code>!</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/images/preview-fingertrick-real-hands-top.png" alt="Góc nhìn Đỉnh (U) hiển thị bàn tay người thật 3D có móng tay và da PBR ôm khối MoYu WeiLong WRM V11 55.5mm" width="100%">
-      <p align="center"><sub><b>⬆️ Góc Nhìn Đỉnh (U) &amp; Sau (B) · Soi Rõ Từng Ngón Búng</b> — Chuyển 1 chạm giữa <code>Chuẩn / Sau (B) / Đỉnh (U) / Đáy (D)</code> và chế độ <b>Da thật / X-Ray</b> để soi trọn kỹ thuật <code>U2</code> kép, <code>Push U</code>, <code>D'</code>, <code>M'</code>!</sub></p>
+      <img src="docs/images/preview-fingertrick-bio-back.png" alt="Góc nhìn Mặt Sau (B) hiển thị 8 ngón tay người thật 3D có móng tay bóng bám khít các góc UBR/DBL của WRM V11" width="100%">
+      <p align="center"><sub><b>🔄 Vật Lý Tiếp Xúc Thực Tế (Sau B · Đỉnh U · Xoay Cổ Tay R)</b> — 8 ngón sau bám chuẩn từng viên sticker không xuyên nhựa, đầu ngón chạy bám theo đúng cung tròn tầng đang xoay!</sub></p>
     </td>
   </tr>
   <tr>
@@ -139,9 +139,11 @@ Chuyển đổi tức thì **5 chế độ giải trên cùng một cục Rubik*
 - **Trình tạo Combo 1-Setup thực chiến**: Tự động ghép và rút gọn **1 chuỗi Setup duy nhất từ cục đã giải** cho các giáo án `F2L → OLL → PLL`, `ZBLS → ZBLL`, `OLL → PLL`, có nút copy trọn bộ giáo án (5–20 bài) và mô phỏng chạy 3D toàn bộ combo.
 - **10 bài tập Lặp tự hồi (Fingertrick Loops)**: Sexy ×6, Left Sexy ×6, Sledgehammer ×6, Back-Slot F2L Flow, Sune + Anti-Sune, T-Perm ×2, Jb-Perm ×2, M-Slice Ua ×3, H-Perm ×2, ZBLL 2-Gen ×3.
 
-### 5. 🖐️ Học Viện Fingertrick Tương Tác (Bàn Tay Người Thật 3D 25 Khớp · WRM V11 55.5 mm)
-- **Lưới Bàn Tay Người Thật 3D 25 Khớp Xương (`SkinnedMesh` WebXR MIT · [`realisticHands.ts`](src/cube/realisticHands.ts), [`Cube3D.tsx`](src/components/Cube3D.tsx), [`handModel.ts`](src/data/handModel.ts))**:
-  - Sử dụng mô hình bàn tay giải phẫu liền khối thật (`hand-left.glb`, `hand-right.glb` — **2,314 đa giác, 25 khớp xương**) kết hợp **vật liệu da PBR (`MeshPhysicalMaterial`)** có bản đồ lỗ chân lông, hiệu ứng lông tơ `sheen`, chuyển sắc mu tay/lòng tay, ửng hồng khớp & đầu ngón, **10 móng tay 3D bóng có bán nguyệt lunula**, cùng ánh sáng studio IBL (`RoomEnvironment`) và lớp phủ UV bóng cho khối **MoYu WeiLong WRM V11 (`55.5 mm`)**.
+### 5. 🖐️ Học Viện Fingertrick Tương Tác (Bàn Tay Người Thật 3D · Vật Lý Tiếp Xúc IK 25 Khớp · WRM V11 55.5 mm)
+- **Lưới Bàn Tay Người Thật 3D + Động Học Ngược IK Chống Xuyên Nhựa (`SkinnedMesh` WebXR MIT · [`realisticHands.ts`](src/cube/realisticHands.ts), [`Cube3D.tsx`](src/components/Cube3D.tsx), [`handModel.ts`](src/data/handModel.ts))**:
+  - Sử dụng mô hình bàn tay giải phẫu liền khối thật (`hand-left.glb`, `hand-right.glb` — **2,314 đa giác, 25 khớp xương**) ở đúng **tư thế cơ sinh học speedcubing tự nhiên** (2 cổ tay mở góc chữ V ra hai bên, lòng bàn tay nghiêng sấp ~22° ôm hai hông, 2 ngón cái tách đối xứng trên `FL/FR` để thoáng tâm mặt trước, 8 ngón sau bám chuẩn `UBL/UBR · BL/BR · DBL/DBR`).
+  - **Vật lý tiếp xúc & bám cung xoay thực tế**: bộ giải IK có giới hạn khớp giải phẫu + chống xuyên khối **MoYu WeiLong WRM V11 (`55.5 mm`)** giúp mỗi đầu ngón thực sự đẩy bám theo đúng cung tròn quay của tầng Rubik (`U / U' / U2 kép / Push U / Pinch U / F / F' ngón cái / D / D' / M' / S`), còn khi đánh `R / R' / L / L'` cổ tay xoay đồng bộ ~70° theo đúng mặt xoay (kèm hiệu ứng nhấc tay khi gặp Regrip).
+  - **Vật liệu da PBR (`MeshPhysicalMaterial`)** có bản đồ lỗ chân lông, hiệu ứng lông tơ `sheen`, chuyển sắc mu/lòng bàn tay, **10 móng tay 3D bóng có bán nguyệt lunula**, cùng ánh sáng studio IBL (`RoomEnvironment`) và lớp phủ UV bóng cho WRM V11.
   - **Chọn size tay (`XS 155mm` / `S 170mm` / `M TB 183mm` / `L 196mm` / `XL 212mm`) hoặc nhập chính xác số đo tay thật (`Dài tay` & `Rộng lòng` bằng `mm`)**: khối WRM V11 giữ nguyên tỷ lệ `55.5 mm` làm chuẩn để bàn tay 3D co giãn đúng thực tế tay bạn + gợi ý kỹ thuật tối ưu theo kích cỡ tay!
   - Tích hợp nút **Bật/Tắt Tay 3D**, chế độ **`👁️ Da thật` / `👁️ X-Ray`** bán trong suốt để soi xuyên màu sticker, 4 góc camera nhanh (**`Chuẩn / Sau (B) / Đỉnh (U) / Đáy (D)`**), đồng bộ với sơ đồ 2D ([`HandVisualizer.tsx`](src/components/HandVisualizer.tsx)) ở tốc độ slow-motion `0.25x → 1.0x`.
 - **Lộ trình 20 Kỹ thuật chia 4 Cấp độ (Sub-30 → Sub-5)**: từ *Home Grip, U/U' 2 ngón trỏ, Double-Flick U2, Ngón cái F', Áp út D/D'* đến *Push U/U', D2 kép, M2/M', Wide f/r, Sledgehammer 0-regrip, S-Slice, Xoay kép U' D, Pinch U, Drag U', Rolling TPS & Chuỗi 0-Regrip* — lưu tiến độ thành thạo `localStorage`.
