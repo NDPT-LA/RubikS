@@ -1175,6 +1175,65 @@ async function detectCubeWithYoloInner(
     const patchSize = Math.max(8, avgTileSize * 0.34);
     const cells: YoloGridCell[] = [];
 
+    // Helper: exact perspective-aware interpolation for any missed cell (row, col)
+    // using matched row/col midpoints, linear extrapolations, and 2×2 parallelogram completions!
+    const getMatchedPt = (r: number, c: number): [number, number] | null => {
+      if (r < 0 || r > 2 || c < 0 || c > 2) return null;
+      const d = cellBest[r * 3 + c]?.det;
+      return d ? [d.obb.cx, d.obb.cy] : null;
+    };
+
+    const interpolateMissingCellCenter = (r: number, c: number): [number, number] => {
+      const ests: Array<[number, number]> = [];
+
+      // 1. Row midpoint (c===1 from c=0 & c=2) or row extrapolation (c=0 from 1,2; c=2 from 1,0)
+      if (c === 1) {
+        const pL = getMatchedPt(r, 0), pR = getMatchedPt(r, 2);
+        if (pL && pR) ests.push([(pL[0] + pR[0]) * 0.5, (pL[1] + pR[1]) * 0.5]);
+      } else {
+        const pMid = getMatchedPt(r, 1), pFar = getMatchedPt(r, 2 - c);
+        if (pMid && pFar) ests.push([2 * pMid[0] - pFar[0], 2 * pMid[1] - pFar[1]]);
+      }
+
+      // 2. Column midpoint (r===1 from r=0 & r=2) or column extrapolation
+      if (r === 1) {
+        const pT = getMatchedPt(0, c), pB = getMatchedPt(2, c);
+        if (pT && pB) ests.push([(pT[0] + pB[0]) * 0.5, (pT[1] + pB[1]) * 0.5]);
+      } else {
+        const pMid = getMatchedPt(1, c), pFar = getMatchedPt(2 - r, c);
+        if (pMid && pFar) ests.push([2 * pMid[0] - pFar[0], 2 * pMid[1] - pFar[1]]);
+      }
+
+      // 3. Adjacent 2×2 parallelogram completions: p(r, c) ≈ p(r, c2) + p(r2, c) - p(r2, c2)
+      for (const dr of [-1, 1]) {
+        for (const dc of [-1, 1]) {
+          const pRow = getMatchedPt(r, c + dc);
+          const pCol = getMatchedPt(r + dr, c);
+          const pDiag = getMatchedPt(r + dr, c + dc);
+          if (pRow && pCol && pDiag) {
+            ests.push([pRow[0] + pCol[0] - pDiag[0], pRow[1] + pCol[1] - pDiag[1]]);
+          }
+        }
+      }
+
+      if (ests.length > 0) {
+        let sx = 0, sy = 0;
+        for (const [ex, ey] of ests) {
+          sx += ex;
+          sy += ey;
+        }
+        return [sx / ests.length, sy / ests.length];
+      }
+
+      // Fallback to oriented cubeFace grid coordinate
+      const localU = ((c - 1) / 3) * cubeFace!.w;
+      const localV = ((r - 1) / 3) * cubeFace!.h;
+      return [
+        cubeFace!.cx + localU * cosPos - localV * sinPos,
+        cubeFace!.cy + localU * sinPos + localV * cosPos,
+      ];
+    };
+
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 3; col++) {
         const idx = row * 3 + col;
@@ -1187,10 +1246,7 @@ async function detectCubeWithYoloInner(
           sampleX = matched.obb.cx;
           sampleY = matched.obb.cy;
         } else {
-          const localU = ((col - 1) / 3) * cubeFace.w;
-          const localV = ((row - 1) / 3) * cubeFace.h;
-          sampleX = cubeFace.cx + localU * cosPos - localV * sinPos;
-          sampleY = cubeFace.cy + localU * sinPos + localV * cosPos;
+          [sampleX, sampleY] = interpolateMissingCellCenter(row, col);
         }
 
         if (idx === 4) {

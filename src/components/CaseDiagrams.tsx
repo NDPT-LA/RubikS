@@ -401,6 +401,7 @@ interface CubeNet2DProps {
   stickers: ColorCode[];
   onStickerClick?: (index: number) => void;
   activeFace?: FaceName | null;
+  suspectIndices?: number[];
   compact?: boolean;
 }
 
@@ -417,9 +418,11 @@ export const CubeNet2D: React.FC<CubeNet2DProps> = ({
   stickers,
   onStickerClick,
   activeFace = null,
+  suspectIndices,
   compact = false,
 }) => {
   const cellSize = compact ? 'w-5 h-5' : 'w-7 h-7 sm:w-8 sm:h-8';
+  const suspectSet = suspectIndices && suspectIndices.length > 0 ? new Set(suspectIndices) : null;
   return (
     <div className="inline-grid grid-cols-4 grid-rows-3 gap-1.5 select-none">
       {NET_LAYOUT.map(({ face, fi, gridCol, gridRow, label }) => {
@@ -437,19 +440,26 @@ export const CubeNet2D: React.FC<CubeNet2DProps> = ({
                 const idx = fi * 9 + i;
                 const col = stickers[idx];
                 const isCenter = i === 4;
+                const isSuspect = Boolean(suspectSet?.has(idx));
                 return (
                   <button
                     key={idx}
                     type="button"
                     disabled={!onStickerClick}
                     onClick={() => onStickerClick?.(idx)}
-                    title={`${face}${i + 1} (${COLORS[col]?.nameVi ?? col})`}
+                    title={
+                      isSuspect
+                        ? `${face}${i + 1} (${COLORS[col]?.nameVi ?? col}) — Nghi ngờ lệch màu, chạm để sửa!`
+                        : `${face}${i + 1} (${COLORS[col]?.nameVi ?? col})`
+                    }
                     style={{ backgroundColor: COLORS[col]?.hex ?? '#334155' }}
                     className={`${cellSize} rounded-[4px] flex items-center justify-center text-[10px] font-bold transition-transform ${
                       onStickerClick ? 'hover:scale-105 cursor-pointer active:scale-95' : 'cursor-default'
-                    } ${COLORS[col]?.textClass ?? 'text-white'}`}
+                    } ${COLORS[col]?.textClass ?? 'text-white'} ${
+                      isSuspect ? 'ring-2 ring-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.9)] animate-pulse' : ''
+                    }`}
                   >
-                    {isCenter ? label : ''}
+                    {isCenter ? label : isSuspect ? '?' : ''}
                   </button>
                 );
               })}

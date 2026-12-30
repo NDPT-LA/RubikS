@@ -82,6 +82,57 @@ function minFaceRotationDiff(a: ColorCode[], b: ColorCode[]): number {
   return minDiff;
 }
 
+/**
+ * Computes per-sticker temporal median RGB across multiple steady webcam frames
+ * to cancel CMOS noise, 50/60Hz lamp flicker, and momentary specular glare spikes!
+ */
+function medianRgbAcrossFrames(frames: RGB[][], fallback: RGB[]): RGB[] {
+  if (frames.length === 0) return fallback;
+  if (frames.length === 1) return frames[0];
+  const out: RGB[] = [];
+  for (let i = 0; i < 9; i++) {
+    const rs = frames.map((f) => f[i][0]).sort((a, b) => a - b);
+    const gs = frames.map((f) => f[i][1]).sort((a, b) => a - b);
+    const bs = frames.map((f) => f[i][2]).sort((a, b) => a - b);
+    const mid = rs.length >> 1;
+    out.push([rs[mid], gs[mid], bs[mid]]);
+  }
+  return out;
+}
+
+/**
+ * Computes temporal consensus AI color + average confidence across multiple steady frames.
+ */
+function consensusYoloHint(frames: YoloFaceHint[], fallback: YoloFaceHint | null): YoloFaceHint | null {
+  if (frames.length === 0) return fallback;
+  const colors: Array<ColorCode | null> = [];
+  const confs: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const scoreByColor = new Map<ColorCode, { sum: number; count: number }>();
+    for (const f of frames) {
+      const c = f.colors[i];
+      if (!c) continue;
+      const cur = scoreByColor.get(c) ?? { sum: 0, count: 0 };
+      cur.sum += f.confs[i];
+      cur.count += 1;
+      scoreByColor.set(c, cur);
+    }
+    let bestC: ColorCode | null = null;
+    let bestScore = -1;
+    let bestAvg = 0;
+    for (const [c, stat] of scoreByColor.entries()) {
+      if (stat.sum > bestScore) {
+        bestScore = stat.sum;
+        bestC = c;
+        bestAvg = stat.sum / stat.count;
+      }
+    }
+    colors.push(bestC);
+    confs.push(bestAvg);
+  }
+  return { colors, confs };
+}
+
 export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => {
   const [tab, setTab] = useState<InputTab>('camera');
   const [stickers, setStickers] = useState<ColorCode[]>(() => CubeState.solvedCFOP().stickers);
@@ -97,6 +148,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const prevRgbRef = useRef<RGB[]>([]);
   const prevColorsRef = useRef<ColorCode[]>([]);
   const recentColorFramesRef = useRef<ColorCode[][]>([]);
+  const steadyRgbFramesRef = useRef<RGB[][]>([]);
+  const steadyHintFramesRef = useRef<YoloFaceHint[]>([]);
   const lastCapturedFaceRef = useRef<FaceName | null>(null);
   const stableFramesRef = useRef<number>(0);
   const cooldownUntilRef = useRef<number>(0);
@@ -143,6 +196,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const [capturedColors, setCapturedColors] = useState<Partial<Record<FaceName, ColorCode[]>>>({});
   const [capturedYoloHints, setCapturedYoloHints] = useState<Partial<Record<FaceName, YoloFaceHint>>>({});
   const [overwritingFace, setOverwritingFace] = useState(false);
+  const [suspectIndices, setSuspectIndices] = useState<number[]>([]);
   const [repairBanner, setRepairBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Scramble tab state
@@ -207,6 +261,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     setStabilityPct(0);
     stableFramesRef.current = 0;
     recentColorFramesRef.current = [];
+    steadyRgbFramesRef.current = [];
+    steadyHintFramesRef.current = [];
     lastCapturedFaceRef.current = null;
     resetCubeTracker();
     const ov = overlayCanvasRef.current;
@@ -240,6 +296,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       prevRgbRef.current = [];
       prevColorsRef.current = [];
       recentColorFramesRef.current = [];
+      steadyRgbFramesRef.current = [];
+      steadyHintFramesRef.current = [];
       lastCapturedFaceRef.current = null;
       resetCubeTracker();
       cooldownUntilRef.current = performance.now() + 700;
@@ -282,6 +340,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
       if (repaired.valid) {
         setStickers(repaired.stickers);
+        setSuspectIndices([]);
         const syncedColors: Partial<Record<FaceName, ColorCode[]>> = {};
         FACE_NAMES.forEach((f, fi) => {
           syncedColors[f] = repaired.stickers.slice(fi * 9, fi * 9 + 9);
@@ -290,9 +349,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
         setRepairBanner({ ok: true, text: repaired.message });
         if (soundEnabled) playShutterBeep(true);
       } else if (fallbackStickers && overwrittenFace) {
-        // User just overwrote a face after re-scrambling: show the updated face immediately
-        // and prompt them to show the remaining changed faces!
         setStickers(fallbackStickers);
+        setSuspectIndices([]);
         setRepairBanner({
           ok: false,
           text: `🔄 Đã ghi đè mặt tâm ${COLORS[CFOP_DEFAULT_CENTERS[overwrittenFace]].nameVi} (${overwrittenFace}) — tiếp tục đưa các mặt khác đã thay đổi vào cam để cập nhật hết!`,
@@ -300,6 +358,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
         if (soundEnabled) playShutterBeep(false);
       } else {
         setStickers(repaired.stickers);
+        setSuspectIndices(repaired.suspectIndices);
         setRepairBanner({ ok: false, text: repaired.message });
         if (soundEnabled) playShutterBeep(false);
       }
@@ -350,6 +409,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       setTimeout(() => setFlashSuccess(false), 280);
       stableFramesRef.current = 0;
       recentColorFramesRef.current = [];
+      steadyRgbFramesRef.current = [];
+      steadyHintFramesRef.current = [];
       lastCapturedFaceRef.current = targetFace;
       setStabilityPct(0);
       setOverwritingFace(false);
@@ -557,6 +618,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
             if (!autoCapture || inCooldown || alreadyDone || !yoloRes.locked) {
               stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
+              if (stableFramesRef.current === 0) {
+                steadyRgbFramesRef.current = [];
+                steadyHintFramesRef.current = [];
+              }
               setStabilityPct(Math.round((stableFramesRef.current / requiredFrames) * 100));
               prevRgbRef.current = rgbs;
               prevColorsRef.current = liveCols;
@@ -574,8 +639,14 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
               if (frameSteady) {
                 stableFramesRef.current = Math.min(requiredFrames, stableFramesRef.current + 1);
+                steadyRgbFramesRef.current.push(rgbs);
+                if (yoloHint) steadyHintFramesRef.current.push(yoloHint);
               } else {
                 stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
+                if (stableFramesRef.current === 0) {
+                  steadyRgbFramesRef.current = [];
+                  steadyHintFramesRef.current = [];
+                }
               }
 
               prevRgbRef.current = rgbs;
@@ -585,12 +656,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
               setStabilityPct(pct);
 
               if (stableFramesRef.current >= requiredFrames) {
-                commitFaceCapture(activeFace, rgbs, liveCols, yoloHint);
+                // Fuse all accumulated steady frames via per-channel temporal median RGB + consensus AI votes!
+                const fusedRgbs = medianRgbAcrossFrames(steadyRgbFramesRef.current, rgbs);
+                const fusedHint = consensusYoloHint(steadyHintFramesRef.current, yoloHint);
+                commitFaceCapture(activeFace, fusedRgbs, liveCols, fusedHint);
               }
             }
           } else {
             stableFramesRef.current = 0;
             recentColorFramesRef.current = [];
+            steadyRgbFramesRef.current = [];
+            steadyHintFramesRef.current = [];
             setStabilityPct(0);
             setOverwritingFace(false);
           }
@@ -670,6 +746,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
       if (!autoCapture || inCooldown || alreadyDone) {
         stableFramesRef.current = 0;
+        steadyRgbFramesRef.current = [];
         setStabilityPct(0);
         prevRgbRef.current = rgbs;
       } else {
@@ -677,13 +754,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
         prevRgbRef.current = rgbs;
         if (avgVariance < 36 && delta < 11.5) {
           stableFramesRef.current = Math.min(REQUIRED_GRID_STABLE, stableFramesRef.current + 1);
+          steadyRgbFramesRef.current.push(rgbs);
         } else {
           stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+          if (stableFramesRef.current === 0) steadyRgbFramesRef.current = [];
         }
         const pct = Math.round((stableFramesRef.current / REQUIRED_GRID_STABLE) * 100);
         setStabilityPct(pct);
         if (stableFramesRef.current >= REQUIRED_GRID_STABLE) {
-          commitFaceCapture(activeFace, rgbs, classified, null);
+          const fusedRgbs = medianRgbAcrossFrames(steadyRgbFramesRef.current, rgbs);
+          commitFaceCapture(activeFace, fusedRgbs, classified, null);
         }
       }
 
@@ -731,6 +811,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     } else {
       const res = autoDeduceOrientationAndRepair(stickers, []);
       setStickers(res.stickers);
+      setSuspectIndices(res.valid ? [] : res.suspectIndices);
       setRepairBanner({ ok: res.valid, text: res.message });
     }
   };
@@ -741,10 +822,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     setCapturedYoloHints({});
     setLockedFace(null);
     setOverwritingFace(false);
+    setSuspectIndices([]);
     setRepairBanner(null);
     setStickers(CubeState.solvedCFOP().stickers);
     stableFramesRef.current = 0;
     recentColorFramesRef.current = [];
+    steadyRgbFramesRef.current = [];
+    steadyHintFramesRef.current = [];
     lastCapturedFaceRef.current = null;
     setStabilityPct(0);
   };
@@ -773,6 +857,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       next[idx] = selectedPaint;
     }
     setStickers(next);
+    setSuspectIndices((prev) => prev.filter((s) => s !== idx));
   };
 
   const cubeState = useMemo(() => new CubeState(stickers), [stickers]);
@@ -1500,6 +1585,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 stickers={stickers}
                 onStickerClick={handleStickerPaint}
                 activeFace={tab === 'camera' ? (lockedFace ?? detectedFace) : null}
+                suspectIndices={validation.valid ? undefined : suspectIndices}
                 compact
               />
             </div>
