@@ -876,13 +876,13 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                     viewPreset={cubeViewPreset}
                     height={300}
                   />
-                  <div className="px-3 py-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                    <span className="text-slate-400">
+                  <div className="px-3 py-2 border-t border-slate-800/80 bg-[#0c1018] flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                    <span className="text-slate-300">
                       Bài lặp:{' '}
                       <strong className="font-mono text-cyan-300">{selectedLesson.drillAlg}</strong>
-                      <span className="text-slate-500 ml-1">(×{selectedLesson.cycleOrder})</span>
+                      <span className="text-slate-400 ml-1">(×{selectedLesson.cycleOrder})</span>
                     </span>
-                    <span className="text-slate-500 font-mono">
+                    <span className="text-slate-400 font-mono">
                       WRM V11 55.5mm · Tay {handDimensions.lengthMm}×{handDimensions.widthMm}mm
                     </span>
                   </div>
