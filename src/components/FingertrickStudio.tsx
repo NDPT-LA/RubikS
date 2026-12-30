@@ -46,6 +46,7 @@ import type {
 import { formatDurationMs } from '../store/progressStore';
 import type { DrillBestRecord, MasteryLevel } from '../store/progressStore';
 import { Cube3D } from './Cube3D';
+import type { CubeViewPreset } from './Cube3D';
 import { HandVisualizer } from './HandVisualizer';
 
 interface FingertrickStudioProps {
@@ -132,6 +133,8 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
   onRecordDrillResult,
 }) => {
   const [subTab, setSubTab] = useState<StudioSubTab>('lessons');
+  const [show3DHands, setShow3DHands] = useState(true);
+  const [cubeViewPreset, setCubeViewPreset] = useState<CubeViewPreset>('hands');
 
   // =========================================================================
   // SUB-TAB 1: 20-LESSON STRUCTURED CURRICULUM
@@ -668,10 +671,55 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                 </div>
               </div>
 
-              {/* 3D Cube + Speed & Step Controls */}
+              {/* 3D Cube + Articulated 3D Hands + 2D 10-Finger Visualizer */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
-                <div className="md:col-span-5 rounded-2xl bg-[#090c12] border border-slate-800 overflow-hidden flex flex-col justify-between">
-                  <Cube3D stickers={lessonStickers} activeMove={lessonAnim} height={225} />
+                <div className="md:col-span-6 rounded-2xl bg-[#090c12] border border-slate-800 overflow-hidden flex flex-col justify-between">
+                  {/* 3D Hands Toggle + Camera Angle Bar */}
+                  <div className="px-2.5 py-2 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 bg-[#0c1018]">
+                    <button
+                      type="button"
+                      onClick={() => setShow3DHands((v) => !v)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                        show3DHands
+                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'hands', label: 'Chuẩn' },
+                          { id: 'back', label: 'Sau (B)' },
+                          { id: 'top', label: 'Đỉnh (U)' },
+                          { id: 'bottom', label: 'Đáy (D)' },
+                        ] as Array<{ id: CubeViewPreset; label: string }>
+                      ).map((vp) => (
+                        <button
+                          key={vp.id}
+                          type="button"
+                          onClick={() => setCubeViewPreset(vp.id)}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                            cubeViewPreset === vp.id
+                              ? 'bg-cyan-500 text-slate-950'
+                              : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {vp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Cube3D
+                    stickers={lessonStickers}
+                    activeMove={lessonAnim}
+                    animationDurationMs={Math.max(130, Math.min(680, Math.round(lessonSpeedMs * 0.76)))}
+                    show3DHands={show3DHands}
+                    fingerStep={lessonActiveStep}
+                    viewPreset={cubeViewPreset}
+                    height={285}
+                  />
                   <div className="px-3 py-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
                     <span className="text-slate-400">
                       Bài lặp:{' '}
@@ -684,7 +732,7 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                 </div>
 
                 {/* Live 10-Finger 2-Hand Visualizer */}
-                <div className="md:col-span-7 flex flex-col justify-between">
+                <div className="md:col-span-6 flex flex-col justify-between">
                   <HandVisualizer
                     step={lessonActiveStep}
                     idleLabel="Bấm Play hoặc chọn bất kỳ nước nào bên dưới để xem ngón tay!"
@@ -711,6 +759,7 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                     type="button"
                     onClick={() => {
                       setLessonPlaying(false);
+                      setLessonAnim(null);
                       setLessonCursor((c) => Math.max(-1, c - 1));
                     }}
                     className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
@@ -990,7 +1039,51 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-5 bg-[#111622] border border-slate-800 rounded-2xl p-4 space-y-3">
               <div className="rounded-xl bg-[#090c12] border border-slate-800 overflow-hidden">
-                <Cube3D stickers={anStickers} activeMove={anAnim} height={240} />
+                <div className="px-2.5 py-2 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 bg-[#0c1018]">
+                  <button
+                    type="button"
+                    onClick={() => setShow3DHands((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                      show3DHands
+                        ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                        : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'hands', label: 'Chuẩn' },
+                        { id: 'back', label: 'Sau (B)' },
+                        { id: 'top', label: 'Đỉnh (U)' },
+                        { id: 'bottom', label: 'Đáy (D)' },
+                      ] as Array<{ id: CubeViewPreset; label: string }>
+                    ).map((vp) => (
+                      <button
+                        key={vp.id}
+                        type="button"
+                        onClick={() => setCubeViewPreset(vp.id)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                          cubeViewPreset === vp.id
+                            ? 'bg-cyan-500 text-slate-950'
+                            : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {vp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <Cube3D
+                  stickers={anStickers}
+                  activeMove={anAnim}
+                  animationDurationMs={Math.max(130, Math.min(680, Math.round(anSpeedMs * 0.76)))}
+                  show3DHands={show3DHands}
+                  fingerStep={anActiveStep}
+                  viewPreset={cubeViewPreset}
+                  height={285}
+                />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1010,6 +1103,7 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                     type="button"
                     onClick={() => {
                       setAnPlaying(false);
+                      setAnAnim(null);
                       setAnCursor((c) => Math.max(-1, c - 1));
                     }}
                     className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
@@ -1402,10 +1496,53 @@ export const FingertrickStudio: React.FC<FingertrickStudioProps> = ({
                 </button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-5 rounded-xl bg-[#090c12] border border-slate-800 overflow-hidden">
-                  <Cube3D stickers={drillStickers} activeMove={drillAnim} height={210} />
+                <div className="md:col-span-6 rounded-xl bg-[#090c12] border border-slate-800 overflow-hidden">
+                  <div className="px-2.5 py-1.5 border-b border-slate-800/80 flex items-center justify-between gap-1.5 bg-[#0c1018]">
+                    <button
+                      type="button"
+                      onClick={() => setShow3DHands((v) => !v)}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                        show3DHands
+                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🖐️ Tay 3D: {show3DHands ? 'BẬT' : 'TẮT'}
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'hands', label: 'Chuẩn' },
+                          { id: 'back', label: 'Sau' },
+                          { id: 'top', label: 'Đỉnh' },
+                        ] as Array<{ id: CubeViewPreset; label: string }>
+                      ).map((vp) => (
+                        <button
+                          key={vp.id}
+                          type="button"
+                          onClick={() => setCubeViewPreset(vp.id)}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                            cubeViewPreset === vp.id
+                              ? 'bg-cyan-500 text-slate-950'
+                              : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {vp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Cube3D
+                    stickers={drillStickers}
+                    activeMove={drillAnim}
+                    animationDurationMs={235}
+                    show3DHands={show3DHands}
+                    fingerStep={drillActiveStep}
+                    viewPreset={cubeViewPreset}
+                    height={245}
+                  />
                 </div>
-                <div className="md:col-span-7">
+                <div className="md:col-span-6">
                   <HandVisualizer
                     step={drillActiveStep}
                     idleLabel="Bấm 'Chạy mẫu 3D + Ngón' để xem đúng ngón tay cho bài drill này!"

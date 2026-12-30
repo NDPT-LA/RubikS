@@ -71,28 +71,41 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
 }) => {
   const fingers = side === 'L' ? LEFT_FINGERS : RIGHT_FINGERS;
   const wristActive = activeList.some((a) => a.finger === 'wrist');
-  const accent = isRegrip ? '#fbbf24' : side === 'R' ? '#22d3ee' : '#a78bfa';
+  const accent = isRegrip ? '#fbbf24' : side === 'R' ? '#22d3ee' : '#c084fc';
   const accentSoft = isRegrip
-    ? 'rgba(251, 191, 36, 0.25)'
+    ? 'rgba(251, 191, 36, 0.28)'
     : side === 'R'
-    ? 'rgba(34, 211, 238, 0.24)'
-    : 'rgba(167, 139, 250, 0.26)';
+    ? 'rgba(34, 211, 238, 0.28)'
+    : 'rgba(192, 132, 252, 0.30)';
+  const restPalmFill = side === 'R' ? '#17253d' : '#211c3a';
+  const restFingerFill = side === 'R' ? '#1c2d4a' : '#282147';
+  const restStroke = side === 'R' ? '#47658f' : '#614e94';
+  const restTipFill = side === 'R' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(167, 139, 250, 0.55)';
+  const handHasActivity = activeList.length > 0;
 
   const palmX = side === 'L' ? 28 : 42;
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+    <div
+      className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 border transition-colors ${
+        handHasActivity
+          ? side === 'R'
+            ? 'bg-cyan-500/[0.06] border-cyan-500/35'
+            : 'bg-violet-500/[0.06] border-violet-500/35'
+          : 'bg-slate-900/40 border-slate-800/70'
+      }`}
+    >
+      <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
         <span
           className="w-2 h-2 rounded-full"
-          style={{ backgroundColor: activeList.length > 0 ? accent : '#475569' }}
+          style={{ backgroundColor: handHasActivity ? accent : restStroke }}
         />
         <span>{side === 'L' ? 'Tay Trái (L)' : 'Tay Phải (R)'}</span>
       </div>
 
       <svg
         viewBox="0 0 180 192"
-        className="w-36 h-38 sm:w-44 sm:h-44 overflow-visible select-none"
+        className="w-full max-w-[152px] aspect-[180/192] overflow-visible select-none"
         aria-label={side === 'L' ? 'Sơ đồ bàn tay trái' : 'Sơ đồ bàn tay phải'}
       >
         <defs>
@@ -112,9 +125,9 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
           width={110}
           height={74}
           rx={24}
-          fill={wristActive ? accentSoft : '#131a29'}
-          stroke={wristActive ? accent : '#334155'}
-          strokeWidth={wristActive ? 2.6 : 1.5}
+          fill={wristActive ? accentSoft : restPalmFill}
+          stroke={wristActive ? accent : restStroke}
+          strokeWidth={wristActive ? 2.6 : 1.7}
           filter={wristActive ? `url(#glow-${side})` : undefined}
         />
 
@@ -126,15 +139,15 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
           height={20}
           rx={8}
           fill={wristActive ? accent : '#1e293b'}
-          fillOpacity={wristActive ? 0.35 : 0.8}
-          stroke={wristActive ? accent : '#334155'}
-          strokeWidth={1.3}
+          fillOpacity={wristActive ? 0.35 : 0.92}
+          stroke={wristActive ? accent : restStroke}
+          strokeWidth={1.4}
         />
         <text
           x={palmX + 55}
           y={175}
           textAnchor="middle"
-          fill={wristActive ? '#f8fafc' : '#94a3b8'}
+          fill={wristActive ? '#f8fafc' : '#cbd5e1'}
           fontSize="9"
           fontWeight="800"
         >
@@ -185,17 +198,17 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
                 width={f.w}
                 height={f.h}
                 rx={f.w / 2}
-                fill={isOn ? accentSoft : '#161f32'}
-                stroke={isOn ? accent : '#334155'}
-                strokeWidth={isOn ? 2.4 : 1.4}
+                fill={isOn ? accentSoft : restFingerFill}
+                stroke={isOn ? accent : restStroke}
+                strokeWidth={isOn ? 2.6 : 1.6}
               />
 
               {/* Fingertip contact pad */}
               <circle
                 cx={cx}
                 cy={tipY}
-                r={isOn ? 6.5 : 4.5}
-                fill={isOn ? accent : '#334155'}
+                r={isOn ? 6.8 : 4.8}
+                fill={isOn ? accent : restTipFill}
               />
 
               {/* Order badge (1 / 2) on double-flick fingers */}
@@ -217,9 +230,9 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
                 x={cx}
                 y={f.y + f.h - 11}
                 textAnchor="middle"
-                fill={isOn ? '#ffffff' : '#94a3b8'}
+                fill={isOn ? '#ffffff' : '#cbd5e1'}
                 fontSize={f.id === 'ring' ? '7.2' : '8'}
-                fontWeight={isOn ? '800' : '600'}
+                fontWeight={isOn ? '800' : '700'}
               >
                 {f.shortVi}
               </text>
@@ -232,8 +245,8 @@ const SingleHandSVG: React.FC<SingleHandSVGProps> = ({
           x={palmX + 55}
           y={136}
           textAnchor="middle"
-          fill={wristActive ? '#f8fafc' : '#64748b'}
-          fontSize="10"
+          fill={wristActive ? '#f8fafc' : '#94a3b8'}
+          fontSize="11"
           fontWeight="800"
         >
           {side === 'L' ? 'L' : 'R'}
