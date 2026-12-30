@@ -203,7 +203,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 960 },
+          width: { ideal: 1280 },
           height: { ideal: 720 },
         },
         audio: false,
@@ -412,10 +412,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             }
             setDetectedFace(activeFace);
 
-            // Fuse AI neural color (when confident) + room-calibrated CIELAB fallback per cell
+            // Shade-adaptive color fusion:
+            // Once >= 4 real centers from THIS cube are scanned (handles Pastel/Macaron/Neon/Custom shades!),
+            // prefer room-calibrated CIELAB prototypes from the user's own cube; before 4 centers, trust AI!
+            const knownCount = Object.keys(knownProtos).length;
             const rawCols: ColorCode[] = yoloRes.grid.map((cell, idx) => {
               if (idx === 4) return CFOP_DEFAULT_CENTERS[activeFace];
-              if (cell.yoloColor && cell.yoloConf >= 0.45) return cell.yoloColor;
+              if (knownCount >= 4) {
+                return classifyLiveRGB(cell.rgb, knownProtos);
+              }
+              if (cell.yoloColor && cell.yoloConf >= 0.5) return cell.yoloColor;
               return classifyLiveRGB(cell.rgb, knownProtos);
             });
 

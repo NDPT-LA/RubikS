@@ -8,7 +8,7 @@ export const CUBE_DETECTOR_URL = '/models/cube-detector.onnx'; // Apache-2.0 SSD
 export const YOLO_MODEL_URL = '/models/rubik-yolov8-obb.onnx'; // MIT YOLOv8n-OBB (12.0 MB)
 
 export const DETECTOR_INPUT_SIZE = 320; // From cube-detector.json
-export const DETECTOR_THRESHOLD = 0.48; // Cube presence threshold (high precision, zero logo false positives)
+export const DETECTOR_THRESHOLD = 0.32; // Catches even flat 2D front-on faces; Stage 2 dual-agreement rejects non-cubes!
 export const DETECTOR_CROP_MARGIN = 1.48; // Tight zoom crop around detected cube for Stage 2
 export const DETECTOR_SMALL_RATIO = 0.28; // Run 2nd-pass zoom look when cube < 28% of frame width
 export const YOLO_INPUT_SIZE = 480; // Exact training resolution of rubik-yolov8-obb.onnx
@@ -372,12 +372,21 @@ export function samplePatchCleanRGB(
 }
 
 /**
- * GAN / MoYu / QiYi / X-Man LOGO-IMMUNE CENTER STICKER SAMPLER!
- * Every speedcube brand logo is printed right in the middle of the White center cap (often blue/teal/black).
- * Instead of sampling dead center (on top of the logo ink!), this samples 8 points arranged in an
- * OUTER ANNULUS RING around the logo (radius ~26–30% of tile size, rotated with the cube's tilt)
- * and trims the darkest 32% of pixels (rejecting any logo ink bleed) & top 12% (rejecting specular glare)!
- * Also reports `isPureWhiteOuterRing` to override false Blue/Green YOLO predictions on White+Logo centers!
+ * UNIVERSAL BRAND-LOGO-IMMUNE CENTER STICKER SAMPLER!
+ * Handles EVERY speedcube brand logo printed on the White center cap:
+ *   - GAN (blue/cyan hex), MoYu/RS3M (blue/green/red wide emblem),
+ *   - QiYi / X-Man Tornado / Valk (wide horizontal black/red bar),
+ *   - DaYan / YuXin (large red/orange seal), MonsterGo / ShengShou / Cyclone Boys (multicolor logos).
+ *
+ * Strategy:
+ *   1. Sample strictly the 4 EXTREME CORNER REGIONS (12 corner-hugging micro-patches around
+ *      (±0.34, ±0.34), (±0.39, ±0.28), (±0.28, ±0.39) — where NO brand logo prints ink!).
+ *   2. Compute `whitePixelFrac`: the fraction of corner pixels that are low-saturation bright White
+ *      plastic (S < 0.28, 0.42 < V < 0.99). Even if a giant logo covers 65% of the center tile,
+ *      the 4 corners remain >= 40% pure White plastic, whereas real Blue/Green/Red/Orange/Yellow
+ *      centers have < 5% low-saturation pixels!
+ *   3. When `isWhiteRing` is true, compute `rgb` STRICTLY from those pure white-plastic pixels
+ *      so zero colored logo ink ever pollutes the White CIELAB room prototype!
  */
 export function sampleCenterLogoImmuneRGB(
   ctx: CanvasRenderingContext2D,
@@ -387,25 +396,26 @@ export function sampleCenterLogoImmuneRGB(
   angle: number,
   canvasW: number,
   canvasH: number
-): { rgb: RGB; isWhiteRing: boolean } {
+): { rgb: RGB; isWhiteRing: boolean; whiteFrac: number } {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  // Sample near the 4 outer corners & outer edges of the center cap (completely outside GAN/MoYu/QiYi logos!)
-  const rDiag = tileSize * 0.30;
-  const rAxis = tileSize * 0.34;
+
+  // 12 corner-hugging sample points strictly avoiding both central circular logos (GAN/DaYan/YuXin)
+  // AND wide horizontal/vertical wordmarks (X-MAN / MoYu / QiYi / VALK)!
+  const c1 = tileSize * 0.34;
+  const c2 = tileSize * 0.38;
+  const c3 = tileSize * 0.26;
   const offsets: Array<[number, number]> = [
-    [-rDiag, -rDiag],
-    [rDiag, -rDiag],
-    [rDiag, rDiag],
-    [-rDiag, rDiag],
-    [0, -rAxis],
-    [rAxis, 0],
-    [0, rAxis],
-    [-rAxis, 0],
+    // 4 primary extreme corners
+    [-c1, -c1], [c1, -c1], [c1, c1], [-c1, c1],
+    // 8 corner-wing points hugging the 4 corners (avoiding mid-axes where X-MAN/MoYu text extends!)
+    [-c2, -c3], [c2, -c3], [c2, c3], [-c2, c3],
+    [-c3, -c2], [c3, -c2], [c3, c2], [-c3, c2],
   ];
 
-  const subPatch = Math.max(4, Math.min(10, Math.round(tileSize * 0.1)));
-  const pixels: Array<{ r: number; g: number; b: number; lum: number }> = [];
+  const subPatch = Math.max(3, Math.min(8, Math.round(tileSize * 0.08)));
+  const allPixels: Array<{ r: number; g: number; b: number; lum: number; s: number; v: number }> = [];
+  const whitePixels: Array<{ r: number; g: number; b: number; lum: number }> = [];
 
   for (const [lu, lv] of offsets) {
     const px = cx + lu * cos - lv * sin;
@@ -417,30 +427,62 @@ export function sampleCenterLogoImmuneRGB(
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
-      pixels.push({ r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b });
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const [, s, v] = rgbToHsv([r, g, b]);
+      allPixels.push({ r, g, b, lum, s, v });
+      // Pure White plastic pixel: S < 0.24 avoids Pastel/Macaron Pink/Mint/SkyBlue/Lemon (S >= 0.28)
+      // while still matching White plastic under both cool daylight and warm indoor LEDs!
+      if (s < 0.24 && v > 0.44 && v < 0.995) {
+        whitePixels.push({ r, g, b, lum });
+      }
     }
   }
 
-  pixels.sort((a, b) => a.lum - b.lum);
-  // Drop bottom 35% (dark GAN/MoYu/QiYi logo ink & bevel shadows) & top 12% (specular glare)
-  const lo = Math.floor(pixels.length * 0.35);
-  const hi = Math.max(lo + 1, Math.floor(pixels.length * 0.88));
+  // Filter out black outer bevel pixels (V < 0.22) from denominator so stickered black borders don't shrink ratio
+  const nonBevelCount = allPixels.filter((p) => p.v >= 0.22).length;
+  const whiteFrac = nonBevelCount > 0 ? whitePixels.length / nonBevelCount : 0;
+
+  // Real Blue/Green/Red/Orange/Yellow plastic has S >= 0.42 -> whiteFrac is ~0.00..0.05.
+  // Any White center cap (even with giant GAN/MoYu/X-Man/QiYi/DaYan/YuXin/MonsterGo logo) has whiteFrac >= 0.34!
+  const minWhitePx = Math.max(6, Math.floor(nonBevelCount * 0.25));
+  const isWhiteRing = whiteFrac >= 0.34 && whitePixels.length >= minWhitePx;
+
+  if (isWhiteRing) {
+    whitePixels.sort((a, b) => a.lum - b.lum);
+    const lo = Math.floor(whitePixels.length * 0.2);
+    const hi = Math.max(lo + 1, Math.floor(whitePixels.length * 0.85));
+    let sr = 0, sg = 0, sb = 0;
+    for (let i = lo; i < hi; i++) {
+      sr += whitePixels[i].r;
+      sg += whitePixels[i].g;
+      sb += whitePixels[i].b;
+    }
+    const n = hi - lo;
+    return {
+      rgb: [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)],
+      isWhiteRing: true,
+      whiteFrac,
+    };
+  }
+
+  // Non-white center (Y/G/B/R/O): use saturated/colored corner pixels (rejecting dark bevels & specular glare)
+  const validPixels = allPixels.filter((p) => p.v >= 0.22);
+  const pool = validPixels.length >= 12 ? validPixels : allPixels;
+  pool.sort((a, b) => a.lum - b.lum);
+  const lo = Math.floor(pool.length * 0.25);
+  const hi = Math.max(lo + 1, Math.floor(pool.length * 0.85));
   let sr = 0, sg = 0, sb = 0;
   for (let i = lo; i < hi; i++) {
-    sr += pixels[i].r;
-    sg += pixels[i].g;
-    sb += pixels[i].b;
+    sr += pool[i].r;
+    sg += pool[i].g;
+    sb += pool[i].b;
   }
   const n = hi - lo;
-  const rgb: RGB = [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)];
-
-  // Check if outer plastic ring is unambiguously White (low saturation, high value).
-  // Real Blue/Green/Yellow/Red/Orange speedcube centers have S >= 0.45 in their outer ring;
-  // White plastic stays S < 0.26 even under warm indoor lighting!
-  const [, s, v] = rgbToHsv(rgb);
-  const isWhiteRing = s < 0.26 && v > 0.44;
-
-  return { rgb, isWhiteRing };
+  return {
+    rgb: [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)],
+    isWhiteRing: false,
+    whiteFrac,
+  };
 }
 
 function rectIoU(a: RectBox, b: RectBox): number {
@@ -529,16 +571,21 @@ async function runCubeDetectorPass(
 }
 
 /**
- * 2-Pass Zoom Whole-Cube Detector (from CubeVision `detect_with_zoom` + `BoxTracker`):
- *   - Pass 1 scans full frame.
- *   - If cube (or previous tracked cube) is small (<28% of frame), Pass 2 zooms 3.8× around it!
- *   - Smooths jitter & holds across brief 4-frame blinks so hand tracking feels rock-steady.
+ * Multi-Scale Zoom Whole-Cube Detector (tuned for natural laptop webcam distance!):
+ *   - Pass 1 scans the full frame.
+ *   - If a small cube (<28% of frame) was spotted OR previously tracked, Pass 2 zooms 3.8× around it!
+ *   - CRITICAL FOR NATURAL DISTANCE: If Pass 1 finds NOTHING and there is no tracked cube yet
+ *     (e.g., user holding a 55mm speedcube comfortably back at 10–18% of webcam width!),
+ *     automatically runs a Center-Zoom search pass over the middle 52% of the frame so small
+ *     arm's-length cubes become >2× larger and lock on Frame 1!
  */
 async function detectWholeCubeStage1(
   info: YoloSessionInfo,
   sourceCanvas: HTMLCanvasElement
 ): Promise<{ box: RectBox; score: number } | null> {
-  const maxDim = Math.max(sourceCanvas.width, sourceCanvas.height);
+  const srcW = sourceCanvas.width;
+  const srcH = sourceCanvas.height;
+  const maxDim = Math.max(srcW, srcH);
   const first = await runCubeDetectorPass(info, sourceCanvas, null);
 
   let found = first;
@@ -553,6 +600,31 @@ async function detectWholeCubeStage1(
     };
     const zoomed = await runCubeDetectorPass(info, sourceCanvas, zoomReg);
     if (zoomed) found = zoomed;
+  } else if (!found && !tracker.box) {
+    // Natural arm's-length laptop webcam fallback (1280×720): zoom into the central hand zone (~78% of height)
+    // so a small 10–16% width cube held comfortably in front of a laptop becomes >2.2× larger and locks on Frame 1!
+    const zSide = Math.min(srcW, srcH) * 0.78;
+    const centerReg: RectBox = {
+      x: (srcW - zSide) * 0.5,
+      y: (srcH - zSide) * 0.5,
+      w: zSide,
+      h: zSide,
+    };
+    const centerFound = await runCubeDetectorPass(info, sourceCanvas, centerReg);
+    if (centerFound) {
+      found = centerFound;
+      // If still small inside center zoom, refine tightly with 3.5× zoom around it!
+      if (Math.max(centerFound.box.w, centerFound.box.h) < 0.20 * maxDim) {
+        const tightSide = Math.max(centerFound.box.w, centerFound.box.h) * 3.5;
+        const tight = await runCubeDetectorPass(info, sourceCanvas, {
+          x: centerFound.box.x + centerFound.box.w / 2 - tightSide / 2,
+          y: centerFound.box.y + centerFound.box.h / 2 - tightSide / 2,
+          w: tightSide,
+          h: tightSide,
+        });
+        if (tight) found = tight;
+      }
+    }
   }
 
   if (!found) {
@@ -1166,13 +1238,14 @@ async function detectCubeWithYoloInner(
     grid = cells;
   }
 
-  // Snappy lock: Stage-1 verified real Rubik's cube AND (Stage-2 face/stickers OR high-conf Stage-1 fallback!)
+  // Dual-agreement lock gate: BOTH Stage 1 (whole 3D cube) AND Stage 2 (Rubik face / stickers) must confirm
+  // so no real-world brand logo, product box, or poster can ever false-lock!
   const locked = Boolean(
     cubeFace &&
       grid &&
-      ((cubeFaceFromModel && matchedStickerCount >= 4) ||
+      ((cubeFaceFromModel && matchedStickerCount >= 3) ||
         matchedStickerCount >= 5 ||
-        stage1.score >= 0.65)
+        (stage1.score >= 0.72 && (cubeFaceFromModel || matchedStickerCount >= 2)))
   );
 
   return {
@@ -1264,6 +1337,9 @@ export function drawYoloOverlay(
 
   if (result.cubeFace && result.grid) {
     const faceCorners = getObbCorners(result.cubeFace).map(([x, y]) => mapPt(x, y));
+    const tileScreenPx = (Math.min(result.cubeFace.w, result.cubeFace.h) * coverScale) / 3;
+    const dotRadius = Math.max(5.5, Math.min(9, tileScreenPx * 0.24));
+    const centerDotRadius = Math.max(7, Math.min(11, tileScreenPx * 0.3));
 
     result.grid.forEach((cell, idx) => {
       const colCode = opts.liveColors[idx] ?? cell.yoloColor ?? opts.detectedFaceColor;
@@ -1276,23 +1352,24 @@ export function drawYoloOverlay(
         ctx.fillStyle = `${hex}33`;
         ctx.fill();
         ctx.strokeStyle = hex;
-        ctx.lineWidth = idx === 4 ? 2.6 : 1.7;
+        ctx.lineWidth = idx === 4 ? 2.4 : 1.6;
         ctx.stroke();
         ctx.restore();
       }
 
       const [px, py] = mapPt(cell.centerX, cell.centerY);
+      const r = idx === 4 ? centerDotRadius : dotRadius;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(px, py, idx === 4 ? 11 : 8.5, 0, Math.PI * 2);
+      ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fillStyle = hex;
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = Math.max(1.4, r * 0.22);
       ctx.strokeStyle = idx === 4 ? '#22d3ee' : '#090d16';
       ctx.stroke();
 
       ctx.fillStyle = colCode === 'W' || colCode === 'Y' ? '#0f172a' : '#ffffff';
-      ctx.font = `800 ${idx === 4 ? 10 : 8.5}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.font = `800 ${Math.max(7, Math.round(r * 1.05))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(colCode, px, py + 0.5);

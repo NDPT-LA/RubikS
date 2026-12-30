@@ -34,27 +34,42 @@ export function sample3x3Clean(
       const pixels: Array<{ r: number; g: number; b: number; lum: number }> = [];
 
       if (isCenter) {
-        // GAN / MoYu / QiYi logo-immune outer-ring sampling around the center logo!
-        const rad = cell * 0.27;
-        const sub = Math.max(4, Math.floor(cell * 0.12));
+        // Universal brand-logo-immune 12-point extreme-corner sampling (GAN, MoYu, X-Man, QiYi, DaYan, YuXin, MonsterGo)
+        const c1 = cell * 0.34;
+        const c2 = cell * 0.38;
+        const c3 = cell * 0.26;
+        const sub = Math.max(3, Math.floor(cell * 0.09));
         const pts: Array<[number, number]> = [
-          [-rad, -rad],
-          [rad, -rad],
-          [rad, rad],
-          [-rad, rad],
-          [0, -rad],
-          [rad, 0],
-          [0, rad],
-          [-rad, 0],
+          [-c1, -c1], [c1, -c1], [c1, c1], [-c1, c1],
+          [-c2, -c3], [c2, -c3], [c2, c3], [-c2, c3],
+          [-c3, -c2], [c3, -c2], [c3, c2], [-c3, c2],
         ];
+        const whitePx: Array<{ r: number; g: number; b: number; lum: number }> = [];
+        let nonBevel = 0;
         for (const [ox, oy] of pts) {
           const sx = Math.max(0, Math.floor(cx + ox - sub / 2));
           const sy = Math.max(0, Math.floor(cy + oy - sub / 2));
           const data = ctx.getImageData(sx, sy, sub, sub).data;
           for (let p = 0; p < data.length; p += 4) {
             const pr = data[p], pg = data[p + 1], pb = data[p + 2];
-            pixels.push({ r: pr, g: pg, b: pb, lum: 0.299 * pr + 0.587 * pg + 0.114 * pb });
+            const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+            const maxC = Math.max(pr, pg, pb);
+            const minC = Math.min(pr, pg, pb);
+            const v = maxC / 255;
+            const s = maxC === 0 ? 0 : (maxC - minC) / maxC;
+            if (v >= 0.22) {
+              nonBevel++;
+              pixels.push({ r: pr, g: pg, b: pb, lum });
+              if (s < 0.28 && v > 0.42 && v < 0.995) {
+                whitePx.push({ r: pr, g: pg, b: pb, lum });
+              }
+            }
           }
+        }
+        // If >= 35% of corner pixels are pure White plastic, sample exclusively from them (zero logo ink pollution!)
+        if (nonBevel > 0 && whitePx.length / nonBevel >= 0.35 && whitePx.length >= 10) {
+          pixels.length = 0;
+          pixels.push(...whitePx);
         }
       } else {
         const sx = Math.max(0, cx - (patch >> 1));

@@ -270,55 +270,13 @@ export function classifyAll54WithYoloFusion(
 ): AutoRepairResult {
   const colors: ColorCode[] = ['W', 'Y', 'G', 'B', 'R', 'O'];
 
-  // Stage A: If YOLO directly predicted all 48 non-center stickers with exact 9-per-color counts,
-  // try validating/orienting YOLO's direct neural predictions first!
-  if (yoloHints) {
-    const direct: ColorCode[] = new Array(54);
-    const counts: Record<ColorCode, number> = { W: 0, Y: 0, G: 0, B: 0, R: 0, O: 0 };
-    const lowConfList: Array<{ index: number; first: ColorCode; second: ColorCode; margin: number }> = [];
-    let allPresent = true;
-
-    FACE_NAMES.forEach((f, fi) => {
-      const hint = yoloHints[f];
-      for (let i = 0; i < 9; i++) {
-        const idx = fi * 9 + i;
-        if (i === 4) {
-          direct[idx] = expectedCenters[f];
-          counts[direct[idx]]++;
-        } else {
-          const yc = hint?.colors[i] ?? null;
-          if (!yc) {
-            allPresent = false;
-          } else {
-            direct[idx] = yc;
-            counts[yc]++;
-            lowConfList.push({
-              index: idx,
-              first: yc,
-              second: yc,
-              margin: (hint?.confs[i] ?? 0.5) * 100,
-            });
-          }
-        }
-      }
-    });
-
-    const balanced9 = allPresent && colors.every((c) => counts[c] === 9);
-    if (balanced9) {
-      lowConfList.sort((a, b) => a.margin - b.margin);
-      const directResult = autoDeduceOrientationAndRepair(direct, lowConfList.slice(0, 12));
-      if (directResult.valid) {
-        return {
-          ...directResult,
-          message: directResult.repaired
-            ? directResult.message.replace('✨ CV', '🧠 AI')
-            : '🧠 AI nhận diện khớp 54/54 ô chuẩn Parity ngay lập tức!',
-        };
-      }
-    }
-  }
-
-  // Stage B: YOLO-prior-boosted 6-center room-calibrated CIELAB 2-opt balanced solver!
+  // Stage A (Primary): Shade-Adaptive 6-Center CIELAB + AI Fusion!
+  // Automatically adapts to ANY cube color shade (GAN UV, MoYu, Pastel/Macaron, Fluorescent Neon, Dark-Red):
+  //   - Always calibrates against the user's ACTUAL 6 scanned centers in CIE L*a*b*.
+  //   - Measures how well AI predictions agree with this cube's 6 centers.
+  //   - On standard shades (high agreement), AI adds a helpful -12 ΔE tie-breaker bonus.
+  //   - On custom/pastel/neon shades where AI disagrees with the user's real centers, automatically
+  //     drops AI color bias to 0 and lets the user's own 6-center CIELAB + 2-opt + Parity solver lead!
   const protoLab: Record<ColorCode, LAB> = { ...DEFAULT_PROTOTYPES };
   for (const f of FACE_NAMES) {
     const faceRgb = rawSamples[f];
@@ -344,7 +302,30 @@ export function classifyAll54WithYoloFusion(
     }
   });
 
-  // Build fused cost matrix: CIELAB distance minus neural YOLO confidence bonus (up to -16 ΔE)
+  // Check shade agreement between AI labels and this specific cube's 6 room-calibrated centers
+  let yoloCompared = 0;
+  let yoloAgreed = 0;
+  if (yoloHints) {
+    for (const idx of nonCenterIndices) {
+      const f = FACE_NAMES[Math.floor(idx / 9)];
+      const cell = idx % 9;
+      const yc = yoloHints[f]?.colors[cell];
+      const yConf = yoloHints[f]?.confs[cell] ?? 0;
+      if (!yc || yConf < 0.45) continue;
+      yoloCompared++;
+      const ranked = colors
+        .map((c) => ({ c, d: Math.sqrt(labDistSq(labs[idx], protoLab[c])) }))
+        .sort((a, b) => a.d - b.d);
+      if (ranked[0].c === yc || (ranked[1].c === yc && ranked[1].d - ranked[0].d < 14)) {
+        yoloAgreed++;
+      }
+    }
+  }
+  const agreementRatio = yoloCompared >= 12 ? yoloAgreed / yoloCompared : 1;
+  // Standard cube shades -> 12 ΔE tie-breaker; Pastel/Macaron/Custom shades (<78% agreement) -> pure 6-center CIELAB!
+  const adaptiveYoloScale = agreementRatio >= 0.78 ? 12 : agreementRatio >= 0.62 ? 5 : 0;
+
+  // Build fused cost matrix: 6-center CIELAB distance minus adaptive AI confidence bonus
   const costMat: number[][] = labs.map((lab, idx) => {
     const f = FACE_NAMES[Math.floor(idx / 9)];
     const cell = idx % 9;
@@ -354,7 +335,8 @@ export function classifyAll54WithYoloFusion(
 
     return colors.map((c) => {
       const baseDist = Math.sqrt(labDistSq(lab, protoLab[c]));
-      const yoloBonus = yc === c && yConf >= 0.35 ? 16 * yConf : 0;
+      const yoloBonus =
+        adaptiveYoloScale > 0 && yc === c && yConf >= 0.4 ? adaptiveYoloScale * yConf : 0;
       return Math.max(0, baseDist - yoloBonus);
     });
   });
@@ -418,14 +400,60 @@ export function classifyAll54WithYoloFusion(
       ...repaired,
       message: repaired.repaired
         ? repaired.message.replace('✨ CV', '🧠 AI')
-        : '🧠 AI đồng bộ 54/54 ô màu hoàn hảo!',
+        : '🧠 AI đồng bộ 54/54 ô màu chuẩn xác (tự thích nghi sắc độ khối Rubik)!',
     };
   }
 
-  // Stage C: Pure CIELAB fallback (just in case YOLO had unusual lighting bias)
+  // Stage B: Pure 6-center CIELAB fallback (zero AI color weight)
   const pure = classifyAll54WithConfidence(rawSamples, expectedCenters);
   const pureRepaired = autoDeduceOrientationAndRepair(pure.stickers, pure.ambiguousIndices);
   if (pureRepaired.valid) return pureRepaired;
+
+  // Stage C: Pure AI direct labels fallback (in case extreme specular glare skewed 1 center RGB)
+  if (yoloHints) {
+    const direct: ColorCode[] = new Array(54);
+    const counts: Record<ColorCode, number> = { W: 0, Y: 0, G: 0, B: 0, R: 0, O: 0 };
+    const lowConfList: Array<{ index: number; first: ColorCode; second: ColorCode; margin: number }> = [];
+    let allPresent = true;
+
+    FACE_NAMES.forEach((f, fi) => {
+      const hint = yoloHints[f];
+      for (let i = 0; i < 9; i++) {
+        const idx = fi * 9 + i;
+        if (i === 4) {
+          direct[idx] = expectedCenters[f];
+          counts[direct[idx]]++;
+        } else {
+          const yc = hint?.colors[i] ?? null;
+          if (!yc) {
+            allPresent = false;
+          } else {
+            direct[idx] = yc;
+            counts[yc]++;
+            lowConfList.push({
+              index: idx,
+              first: yc,
+              second: yc,
+              margin: (hint?.confs[i] ?? 0.5) * 100,
+            });
+          }
+        }
+      }
+    });
+
+    if (allPresent && colors.every((c) => counts[c] === 9)) {
+      lowConfList.sort((a, b) => a.margin - b.margin);
+      const directResult = autoDeduceOrientationAndRepair(direct, lowConfList.slice(0, 12));
+      if (directResult.valid) {
+        return {
+          ...directResult,
+          message: directResult.repaired
+            ? directResult.message.replace('✨ CV', '🧠 AI')
+            : '🧠 AI nhận diện khớp 54/54 ô chuẩn Parity ngay lập tức!',
+        };
+      }
+    }
+  }
 
   return repaired;
 }
