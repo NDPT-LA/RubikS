@@ -29,23 +29,50 @@ export function sample3x3Clean(
     for (let c = 0; c < 3; c++) {
       const cx = Math.floor(roiX + (c + 0.5) * cell);
       const cy = Math.floor(roiY + (r + 0.5) * cell);
-      const sx = Math.max(0, cx - (patch >> 1));
-      const sy = Math.max(0, cy - (patch >> 1));
-      const data = ctx.getImageData(sx, sy, patch, patch).data;
+      const isCenter = r === 1 && c === 1;
 
-      // Collect pixels sorted by luminance to reject specular highlights & dark bevels
       const pixels: Array<{ r: number; g: number; b: number; lum: number }> = [];
-      for (let p = 0; p < data.length; p += 4) {
-        const pr = data[p];
-        const pg = data[p + 1];
-        const pb = data[p + 2];
-        const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
-        pixels.push({ r: pr, g: pg, b: pb, lum });
+
+      if (isCenter) {
+        // GAN / MoYu / QiYi logo-immune outer-ring sampling around the center logo!
+        const rad = cell * 0.27;
+        const sub = Math.max(4, Math.floor(cell * 0.12));
+        const pts: Array<[number, number]> = [
+          [-rad, -rad],
+          [rad, -rad],
+          [rad, rad],
+          [-rad, rad],
+          [0, -rad],
+          [rad, 0],
+          [0, rad],
+          [-rad, 0],
+        ];
+        for (const [ox, oy] of pts) {
+          const sx = Math.max(0, Math.floor(cx + ox - sub / 2));
+          const sy = Math.max(0, Math.floor(cy + oy - sub / 2));
+          const data = ctx.getImageData(sx, sy, sub, sub).data;
+          for (let p = 0; p < data.length; p += 4) {
+            const pr = data[p], pg = data[p + 1], pb = data[p + 2];
+            pixels.push({ r: pr, g: pg, b: pb, lum: 0.299 * pr + 0.587 * pg + 0.114 * pb });
+          }
+        }
+      } else {
+        const sx = Math.max(0, cx - (patch >> 1));
+        const sy = Math.max(0, cy - (patch >> 1));
+        const data = ctx.getImageData(sx, sy, patch, patch).data;
+        for (let p = 0; p < data.length; p += 4) {
+          const pr = data[p];
+          const pg = data[p + 1];
+          const pb = data[p + 2];
+          const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+          pixels.push({ r: pr, g: pg, b: pb, lum });
+        }
       }
       pixels.sort((a, b) => a.lum - b.lum);
 
-      const lo = Math.floor(pixels.length * 0.15);
-      const hi = Math.max(lo + 1, Math.floor(pixels.length * 0.8));
+      // Center drops bottom 35% to completely reject GAN/MoYu/QiYi dark/blue logo ink!
+      const lo = Math.floor(pixels.length * (isCenter ? 0.35 : 0.15));
+      const hi = Math.max(lo + 1, Math.floor(pixels.length * (isCenter ? 0.88 : 0.8)));
       let sr = 0, sg = 0, sb = 0;
       const count = hi - lo;
       for (let i = lo; i < hi; i++) {

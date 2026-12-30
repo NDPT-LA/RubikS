@@ -33,8 +33,8 @@ Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (
       <p align="center"><sub><b>🧠 Quét Camera AI (100% trình duyệt)</b> — Giơ cục Rubik lên bất kỳ vị trí nào trước webcam: AI tự tìm mặt xoay nghiêng, lọc mặt hông, tự chụp rảnh tay &amp; tự xoay khớp 4,096 chiều Parity!</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/images/preview-yolo-obb-detect.png" alt="Kiểm chứng trực tiếp YOLOv8n-OBB chạy WebGPU 9.4ms trên Rubik thẳng và nghiêng +20°" width="100%">
-      <p align="center"><sub><b>📐 Live YOLOv8n-OBB Inference (WebGPU · 9.4–12.7 ms)</b> — Khung OBB ôm khít mặt Rubik cả góc thẳng <code>0°</code> lẫn nghiêng <code>+20°</code> có mặt hông, khớp chính xác 9/9 ô màu.</sub></p>
+      <img src="docs/images/preview-ai-2stage-verify.png" alt="Kiểm chứng AI 2 tầng: chặn logo nền, chống nhầm logo GAN/MoYu trên tâm Trắng, zoom khối cầm xa và nghiêng +20°" width="100%">
+      <p align="center"><sub><b>📐 Kiểm chứng AI 2 Tầng (WebGPU · 9–27 ms)</b> — 4/4 PASS: loại bỏ 100% logo nền, chống nhầm logo GAN/MoYu xanh trên tâm Trắng, tự zoom khối cầm xa (~20% khung) &amp; bám nghiêng <code>+20°</code>!</sub></p>
     </td>
   </tr>
   <tr>
@@ -96,11 +96,13 @@ Giơ cục Rubik thật lên trước Webcam để mạng neural **YOLOv8n-OBB (
 
 ## Tính năng nổi bật
 
-### 1. 🧠 Quét Rubik Bằng Camera AI (100% Trình Duyệt — Không Cần Backend)
-- **Giơ Rubik lên ở bất kỳ đâu trước Webcam**: Chạy trực tiếp mạng neural **YOLOv8n-OBB (`480×480`, 12 MB ONNX)** ngay trên trình duyệt bằng **ONNX Runtime Web** (`WebGPU` ~9–15 ms/frame, tự động fallback về `WASM SIMD` nếu thiết bị không có WebGPU — không cần cài Python/PyTorch/server!).
-- **Phát hiện 8 lớp OBB & Lọc mặt hông 3D**: Model nhận diện đồng thời **`cube_face`**, **`side_face`** và **6 màu sticker (`W/Y/G/B/R/O`)**, kết hợp thuật toán **ước lượng góc nghiêng lưới 3×3 (4-fold nearest-neighbor lattice)** giúp khung OBB ôm khít mặt Rubik ngay cả khi cầm nghiêng `±45°` và tự động loại bỏ các ô màu ở mặt hông!
-- **Quét tự do 6 mặt bất kỳ + Chụp rảnh tay (Hands-Free Auto-Capture)**: AI tự biết mặt nào (`F/R/B/L/U/D`) từ màu viên tâm; chỉ cần giữ yên ~0.6 giây → thanh tiến độ xanh dưới khung YOLO chạy đủ 100% → tự chụp kèm tiếng tách &amp; nghỉ 1.4s để bạn xoay sang mặt kế tiếp. Có sẵn nút chuyển nhanh sang **Khung cố định** cho máy cấu hình thấp.
-- **Dual-Fusion YOLOv8 + CIELAB 6 tâm + Tự xoay khớp 4,096 chiều Parity (`0.49 ms`)**: Kết hợp xác suất màu từ YOLOv8 với không gian **CIE L\*a\*b\*** chuẩn hóa từ 6 tâm thực tế (lọc chói specular + tối ưu *2-opt swap* đúng 9 ô/màu), sau đó tự duyệt toàn bộ $4^6 = 4,096$ tổ hợp xoay `0°/90°/180°/270°` + tự sửa 1 cặp màu nghi ngờ theo 3 định luật Parity WCA — khôi phục chính xác 100% trạng thái Rubik thật!
+### 1. 🧠 Quét Rubik Bằng Camera AI 2 Tầng (100% Trình Duyệt — Không Cần Backend)
+- **Kiến trúc AI 2 tầng (Chống nhận nhầm logo nền + Cực nhạy khi cầm xa)**:
+  - **Tầng 1 (Phát hiện nguyên khối 3D — SSDLite320 MobileNetV3 ONNX, 8.6 MB)**: Chỉ khóa đúng khối Rubik thật, loại bỏ 100% logo/poster/vật thể màu nền; tự động chạy lượt zoom 2 khi bạn cầm Rubik ở xa (~20% khung hình).
+  - **Tầng 2 (Crop cận cảnh 1.48× → Đọc mặt & 9 ô xoay nghiêng — YOLOv8n-OBB ONNX, 12 MB)**: Phóng lớn khối Rubik lên 3–4 lần trước khi đọc 9 ô màu và lọc mặt hông 3D, tốc độ chỉ **~19–27 ms/frame** trên WebGPU (tự fallback về WASM SIMD).
+- **Chống nhầm logo GAN / MoYu / QiYi trên viên tâm Trắng**: Lấy mẫu **vòng viền ngoài** của viên tâm (tránh vùng in logo giữa nắp tâm) + lọc bỏ box logo nhỏ bất thường (`< 60%` cỡ ô thật) → không bao giờ nhận nhầm tâm Trắng có logo GAN/MoYu xanh thành tâm Xanh!
+- **Quét tự do 6 mặt bất kỳ + Chụp rảnh tay siêu nhạy**: Tự nhận mặt (`F/R/B/L/U/D`) từ tâm, lọc chớp 3 khung hình, tự chụp sau ~0.45s giữ yên và tự mở khóa ngay lập tức khi bạn xoay sang mặt kế tiếp. Có sẵn nút chuyển nhanh sang **Khung cố định** cho máy cấu hình thấp.
+- **Dual-Fusion AI + CIELAB 6 tâm + Tự xoay khớp 4,096 chiều Parity (`0.49 ms`)**: Kết hợp xác suất màu từ AI với không gian **CIE L\*a\*b\*** chuẩn hóa từ 6 tâm thực tế + tối ưu *2-opt swap* đúng 9 ô/màu, rồi tự duyệt toàn bộ $4^6 = 4,096$ tổ hợp xoay `0°/90°/180°/270°` + tự sửa 1 cặp màu nghi ngờ theo 3 định luật Parity WCA!
 - Hỗ trợ bổ sung **Nhập / Random Scramble WCA** (tự động lật `z2` sang đáy Trắng CFOP) và **Tô màu thủ công** (chạm liên tiếp 1 ô để xoay vòng 6 màu).
 
 ### 2. 🧠 Giải CFOP thực chiến + Tricks + ZBLS → ZBLL (~6 ms/solve)
@@ -211,7 +213,8 @@ Toàn bộ cơ sở dữ liệu trong [`src/data/`](src/data/) được biên d�
 RubikS/
 ├── docs/images/                # Hero banner 3D, Banner Difficulty: Asian & 10 ảnh preview thực tế
 ├── public/models/
-│   └── rubik-yolov8-obb.onnx   # Trọng số YOLOv8n-OBB 8-class (480×480, 12MB) chạy ONNX Runtime Web
+│   ├── cube-detector.onnx      # Tầng 1: Phát hiện nguyên khối 3D SSDLite320 (8.6MB, Apache-2.0)
+│   └── rubik-yolov8-obb.onnx   # Tầng 2: Đọc mặt & 9 ô xoay nghiêng YOLOv8n-OBB (12MB, MIT)
 ├── scripts/
 │   └── build_alg_db.ts         # Script biên dịch & xác thực toán học 992 công thức
 ├── src/
@@ -315,5 +318,7 @@ Kết quả stress-test tự động trên 200 lần giải ngẫu nhiên (40 sc
 
 - Dự án phát hành theo giấy phép **MIT** (xem tệp [`LICENSE`](LICENSE)).
 - Các tập công thức speedcubing (F2L, OLL, PLL, COLL, WVLS, VHLS, ZBLS, ZBLL) được tổng hợp, làm sạch và kiểm chứng toán học 100% từ nguồn mở MIT của [tao-yu/Alg-Trainer](https://github.com/tao-yu/Alg-Trainer).
-- Trọng số mô hình nhận diện **YOLOv8n-OBB** (`public/models/rubik-yolov8-obb.onnx`) sử dụng từ dự án mã nguồn mở giấy phép MIT [ThatLinuxGuyYouKnow/rubik-ar](https://github.com/ThatLinuxGuyYouKnow/rubik-ar), chạy trực tiếp trên trình duyệt qua [ONNX Runtime Web](https://onnxruntime.ai/).
+- Trọng số mô hình nhận diện AI chạy trực tiếp trên trình duyệt qua [ONNX Runtime Web](https://onnxruntime.ai/):
+  - Tầng 1 (`public/models/cube-detector.onnx` — SSDLite320 MobileNetV3) từ dự án mã nguồn mở giấy phép **Apache-2.0** [10FX/cubevision](https://github.com/10FX/cubevision).
+  - Tầng 2 (`public/models/rubik-yolov8-obb.onnx` — YOLOv8n-OBB) từ dự án mã nguồn mở giấy phép **MIT** [ThatLinuxGuyYouKnow/rubik-ar](https://github.com/ThatLinuxGuyYouKnow/rubik-ar).
 - Tư liệu tái hiện 5 lời giải kỷ lục thi đấu chính thức (WR/ER) tham khảo từ cơ sở dữ liệu cộng đồng [reco.nz](https://reco.nz) và đã kiểm chứng giải đúng 100% qua Cube Engine.

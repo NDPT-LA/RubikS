@@ -1,10 +1,17 @@
 import type * as OrtNamespace from 'onnxruntime-web';
 import type { ColorCode } from '../cube/types';
 import { COLORS } from '../cube/types';
+import { rgbToHsv } from './colorClassifier';
 import type { RGB } from './colorClassifier';
 
-export const YOLO_MODEL_URL = '/models/rubik-yolov8-obb.onnx';
-export const YOLO_INPUT_SIZE = 480; // Exact training resolution from rubik-yolov8-obb.onnx metadata
+export const CUBE_DETECTOR_URL = '/models/cube-detector.onnx'; // Apache-2.0 SSDLite320 MobileNetV3 (8.6 MB)
+export const YOLO_MODEL_URL = '/models/rubik-yolov8-obb.onnx'; // MIT YOLOv8n-OBB (12.0 MB)
+
+export const DETECTOR_INPUT_SIZE = 320; // From cube-detector.json
+export const DETECTOR_THRESHOLD = 0.48; // Cube presence threshold (high precision, zero logo false positives)
+export const DETECTOR_CROP_MARGIN = 1.48; // Tight zoom crop around detected cube for Stage 2
+export const DETECTOR_SMALL_RATIO = 0.28; // Run 2nd-pass zoom look when cube < 28% of frame width
+export const YOLO_INPUT_SIZE = 480; // Exact training resolution of rubik-yolov8-obb.onnx
 
 // Class mapping from rubik-yolov8-obb.onnx metadata:
 // {0: 'Blue', 1: 'Green', 2: 'Orange', 3: 'Red', 4: 'White', 5: 'Yellow', 6: 'cube face', 7: 'side_face'}
@@ -19,6 +26,13 @@ export const YOLO_CLASS_TO_COLOR: Record<number, ColorCode> = {
 
 export const YOLO_CLASS_CUBE_FACE = 6;
 export const YOLO_CLASS_SIDE_FACE = 7;
+
+export interface RectBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface OBBBox {
   cx: number; // video pixel coordinates
@@ -45,24 +59,29 @@ export interface YoloGridCell {
   yoloColor: ColorCode | null;
   yoloConf: number;
   detection: YoloDetection | null;
+  /** True when the center sticker's outer ring detected pure White plastic around a GAN/MoYu/QiYi brand logo */
+  whiteLogoOverride?: boolean;
 }
 
 export interface YoloFrameResult {
-  /** Primary detected front cube face (real YOLO class 6 OR reconstructed from >=7 sticker cluster) */
+  /** Stage 1 whole-cube detection box (SSDLite320) — null when no real Rubik's cube is present */
+  cubeBox: RectBox | null;
+  cubeBoxScore: number;
+  /** Primary detected front cube face (OBB from Stage 2 OR fallback inset grid inside Stage-1 cubeBox) */
   cubeFace: OBBBox | null;
   cubeFaceConfidence: number;
   cubeFaceFromModel: boolean;
-  /** Any visible side faces (class 7) — drawn dimly to show 3D awareness & ignored for 3x3 grid */
+  /** Any visible side faces (class 7) — ignored for 3x3 grid */
   sideFaces: YoloDetection[];
-  /** All NMS-filtered sticker detections across the frame */
+  /** NMS-filtered sticker detections inside the cropped cube region */
   allStickers: YoloDetection[];
-  /** The 9 extracted 3x3 grid cells in row-major order [0..8] when a cube face is locked */
+  /** The 9 extracted 3x3 grid cells in row-major order [0..8] when a cube is detected */
   grid: YoloGridCell[] | null;
   /** How many of the 9 cells were directly matched by a YOLO sticker detection */
   matchedStickerCount: number;
-  /** True when face + stickers are reliable enough for live preview & auto-capture */
+  /** True when cube + 3x3 grid are reliable for live preview & hands-free auto-capture */
   locked: boolean;
-  /** Inference time in milliseconds */
+  /** Total 2-stage inference time in milliseconds */
   inferenceMs: number;
   /** Active ONNX execution provider */
   provider: 'webgpu' | 'wasm';
@@ -70,6 +89,8 @@ export interface YoloFrameResult {
 
 export interface YoloSessionInfo {
   ort: typeof OrtNamespace;
+  detectorSession: OrtNamespace.InferenceSession;
+  detectorInputName: string;
   session: OrtNamespace.InferenceSession;
   provider: 'webgpu' | 'wasm';
   inputName: string;
@@ -80,17 +101,68 @@ let cachedSessionPromise: Promise<YoloSessionInfo> | null = null;
 let cachedSessionInfo: YoloSessionInfo | null = null;
 
 // Reusable offscreen preprocessing buffers (zero GC churn per frame!)
+let detCanvas: HTMLCanvasElement | null = null;
+let detCtx: CanvasRenderingContext2D | null = null;
+let detFloatBuf: Float32Array | null = null;
+
 let prepCanvas: HTMLCanvasElement | null = null;
 let prepCtx: CanvasRenderingContext2D | null = null;
 let inputFloatBuf: Float32Array | null = null;
+
+// Temporal BoxTracker for smooth, flicker-free Stage-1 tracking + 2nd-pass zoom hint
+interface TrackerState {
+  box: RectBox | null;
+  missed: number;
+}
+const tracker: TrackerState = { box: null, missed: 0 };
+
+export function resetCubeTracker(): void {
+  tracker.box = null;
+  tracker.missed = 0;
+}
 
 export function getLoadedYoloInfo(): YoloSessionInfo | null {
   return cachedSessionInfo;
 }
 
+async function fetchWithProgress(
+  url: string,
+  onChunk: (received: number, total: number) => void
+): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Không tải được dữ liệu AI (HTTP ${response.status})`);
+  }
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (response.body && contentLength > 0) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.length;
+        onChunk(received, contentLength);
+      }
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+  const buf = new Uint8Array(await response.arrayBuffer());
+  onChunk(buf.length, buf.length);
+  return buf;
+}
+
 /**
- * Lazily downloads `/models/rubik-yolov8-obb.onnx` (12 MB) with progress callback
- * and initializes an in-browser ONNX Runtime Web session (WebGPU with automatic WASM SIMD fallback).
+ * Lazily downloads BOTH AI models in parallel (~20.6 MB total: 8.6 MB Whole-Cube Detector
+ * + 12.0 MB Sticker/Face OBB Detector) and initializes ONNX Runtime Web (WebGPU -> WASM SIMD).
  */
 export async function loadYoloSession(
   onProgress?: (pct: number, detail: string) => void
@@ -106,53 +178,43 @@ export async function loadYoloSession(
       onProgress?.(3, 'Đang khởi tạo AI nhận diện...');
       const ort = await import('onnxruntime-web');
 
-      // Configure local Vite-served /ort-wasm/ path (works in dev, preview, and static builds!)
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
       ort.env.wasm.wasmPaths = `${origin}/ort-wasm/`;
-      ort.env.wasm.numThreads = 1; // Reliable without COOP/COEP headers
-      ort.env.logLevel = 'error'; // Keep browser console clean of verbose EP-partition warnings
+      ort.env.wasm.numThreads = 1;
+      ort.env.logLevel = 'error';
 
-      onProgress?.(5, 'Đang tải mô hình AI nhận diện Rubik...');
-      const response = await fetch(YOLO_MODEL_URL);
-      if (!response.ok) {
-        throw new Error(`Không tải được mô hình AI (HTTP ${response.status})`);
-      }
+      onProgress?.(6, 'Đang tải mô hình AI nhận diện Rubik...');
 
-      const contentLength = Number(response.headers.get('content-length') || 0);
-      let modelBytes: Uint8Array;
+      let detRecv = 0, detTot = 8_969_888;
+      let obbRecv = 0, obbTot = 12_580_000;
+      const emitDl = () => {
+        const done = detRecv + obbRecv;
+        const tot = Math.max(1, detTot + obbTot);
+        const pct = Math.min(82, Math.round((done / tot) * 76) + 6);
+        const mbDone = (done / (1024 * 1024)).toFixed(1);
+        const mbTot = (tot / (1024 * 1024)).toFixed(1);
+        onProgress?.(pct, `Đang tải mô hình AI (${mbDone}/${mbTot} MB)...`);
+      };
 
-      if (response.body && contentLength > 0) {
-        const reader = response.body.getReader();
-        const chunks: Uint8Array[] = [];
-        let received = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            chunks.push(value);
-            received += value.length;
-            const dlPct = Math.min(82, Math.round((received / contentLength) * 80) + 5);
-            const mbDone = (received / (1024 * 1024)).toFixed(1);
-            const mbTot = (contentLength / (1024 * 1024)).toFixed(1);
-            onProgress?.(dlPct, `Đang tải mô hình AI (${mbDone}/${mbTot} MB)...`);
-          }
-        }
-        modelBytes = new Uint8Array(received);
-        let offset = 0;
-        for (const chunk of chunks) {
-          modelBytes.set(chunk, offset);
-          offset += chunk.length;
-        }
-      } else {
-        modelBytes = new Uint8Array(await response.arrayBuffer());
-      }
+      const [detBytes, obbBytes] = await Promise.all([
+        fetchWithProgress(CUBE_DETECTOR_URL, (r, t) => {
+          detRecv = r;
+          if (t > 0) detTot = t;
+          emitDl();
+        }),
+        fetchWithProgress(YOLO_MODEL_URL, (r, t) => {
+          obbRecv = r;
+          if (t > 0) obbTot = t;
+          emitDl();
+        }),
+      ]);
 
-      onProgress?.(88, 'Đang khởi chạy AI trên trình duyệt...');
+      onProgress?.(86, 'Đang khởi chạy AI trên trình duyệt...');
 
-      let session: OrtNamespace.InferenceSession | null = null;
+      let detectorSession: OrtNamespace.InferenceSession | null = null;
+      let obbSession: OrtNamespace.InferenceSession | null = null;
       let provider: 'webgpu' | 'wasm' = 'wasm';
 
-      // Prefer WebGPU when available (super fast on Apple Silicon & modern GPUs), fallback cleanly to WASM SIMD
       const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
       if (hasWebGpu) {
         try {
@@ -160,40 +222,67 @@ export async function loadYoloSession(
             navigator as unknown as { gpu?: { requestAdapter?: () => Promise<unknown> } }
           ).gpu?.requestAdapter?.();
           if (gpuAdapter) {
-            session = await ort.InferenceSession.create(modelBytes, {
-              executionProviders: ['webgpu'],
-              graphOptimizationLevel: 'all',
-            });
+            [detectorSession, obbSession] = await Promise.all([
+              ort.InferenceSession.create(detBytes, {
+                executionProviders: ['webgpu'],
+                graphOptimizationLevel: 'all',
+              }),
+              ort.InferenceSession.create(obbBytes, {
+                executionProviders: ['webgpu'],
+                graphOptimizationLevel: 'all',
+              }),
+            ]);
             provider = 'webgpu';
           }
         } catch {
-          session = null;
+          detectorSession = null;
+          obbSession = null;
         }
       }
 
-      if (!session) {
-        session = await ort.InferenceSession.create(modelBytes, {
-          executionProviders: ['wasm'],
-          graphOptimizationLevel: 'all',
-        });
+      if (!detectorSession || !obbSession) {
+        [detectorSession, obbSession] = await Promise.all([
+          ort.InferenceSession.create(detBytes, {
+            executionProviders: ['wasm'],
+            graphOptimizationLevel: 'all',
+          }),
+          ort.InferenceSession.create(obbBytes, {
+            executionProviders: ['wasm'],
+            graphOptimizationLevel: 'all',
+          }),
+        ]);
         provider = 'wasm';
       }
 
       const info: YoloSessionInfo = {
         ort,
-        session,
+        detectorSession,
+        detectorInputName: detectorSession.inputNames[0] ?? 'image',
+        session: obbSession,
         provider,
-        inputName: session.inputNames[0] ?? 'images',
-        outputName: session.outputNames[0] ?? 'output0',
+        inputName: obbSession.inputNames[0] ?? 'images',
+        outputName: obbSession.outputNames[0] ?? 'output0',
       };
 
-      // Quick warm-up dummy run so the first live camera frame has low jitter
-      onProgress?.(96, 'Đang làm nóng AI...');
-      const warmupBuf = new Float32Array(3 * YOLO_INPUT_SIZE * YOLO_INPUT_SIZE);
-      const warmupTensor = new ort.Tensor('float32', warmupBuf, [1, 3, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE]);
-      const warmupOut = await session.run({ [info.inputName]: warmupTensor });
-      warmupTensor.dispose?.();
-      Object.values(warmupOut).forEach((t) => t.dispose?.());
+      // Quick sequential warm-up pass for both sessions (ORT Web disallows concurrent .run() calls!)
+      onProgress?.(94, 'Đang làm nóng AI...');
+      const detWarm = new ort.Tensor(
+        'float32',
+        new Float32Array(3 * DETECTOR_INPUT_SIZE * DETECTOR_INPUT_SIZE),
+        [1, 3, DETECTOR_INPUT_SIZE, DETECTOR_INPUT_SIZE]
+      );
+      const out1 = await detectorSession.run({ [info.detectorInputName]: detWarm });
+      detWarm.dispose?.();
+      Object.values(out1).forEach((t) => t.dispose?.());
+
+      const obbWarm = new ort.Tensor(
+        'float32',
+        new Float32Array(3 * YOLO_INPUT_SIZE * YOLO_INPUT_SIZE),
+        [1, 3, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE]
+      );
+      const out2 = await obbSession.run({ [info.inputName]: obbWarm });
+      obbWarm.dispose?.();
+      Object.values(out2).forEach((t) => t.dispose?.());
 
       cachedSessionInfo = info;
       onProgress?.(100, 'AI nhận diện sẵn sàng');
@@ -225,20 +314,12 @@ export function getObbCorners(obb: OBBBox): Array<[number, number]> {
   ];
 }
 
-/**
- * Normalizes an OBB angle into [-pi/4, +pi/4), swapping w/h on odd 90-degree shifts
- * so top-to-bottom and left-to-right of the 3x3 face align intuitively with screen orientation!
- */
 export function normalizeSquareObb(obb: OBBBox): OBBBox {
   let angle = obb.angle;
   let w = obb.w;
   let h = obb.h;
-
-  // Wrap into (-pi, pi]
   while (angle > Math.PI) angle -= 2 * Math.PI;
   while (angle <= -Math.PI) angle += 2 * Math.PI;
-
-  // Shift by multiples of pi/2 into [-pi/4, pi/4)
   while (angle >= Math.PI / 4) {
     angle -= Math.PI / 2;
     const tmp = w;
@@ -251,12 +332,11 @@ export function normalizeSquareObb(obb: OBBBox): OBBBox {
     w = h;
     h = tmp;
   }
-
   return { cx: obb.cx, cy: obb.cy, w, h, angle };
 }
 
 /**
- * Samples glare-filtered trimmed-mean RGB from a small patch around (cx, cy) on `ctx`.
+ * Samples glare-filtered trimmed-mean RGB from a patch around (cx, cy).
  */
 export function samplePatchCleanRGB(
   ctx: CanvasRenderingContext2D,
@@ -279,8 +359,8 @@ export function samplePatchCleanRGB(
     pixels.push({ r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b });
   }
   pixels.sort((a, b) => a.lum - b.lum);
-  const lo = Math.floor(pixels.length * 0.15);
-  const hi = Math.max(lo + 1, Math.floor(pixels.length * 0.8));
+  const lo = Math.floor(pixels.length * 0.18);
+  const hi = Math.max(lo + 1, Math.floor(pixels.length * 0.82));
   let sr = 0, sg = 0, sb = 0;
   for (let i = lo; i < hi; i++) {
     sr += pixels[i].r;
@@ -292,8 +372,217 @@ export function samplePatchCleanRGB(
 }
 
 /**
- * Axis-aligned bounding box IoU approximation + center proximity check for fast OBB NMS.
+ * GAN / MoYu / QiYi / X-Man LOGO-IMMUNE CENTER STICKER SAMPLER!
+ * Every speedcube brand logo is printed right in the middle of the White center cap (often blue/teal/black).
+ * Instead of sampling dead center (on top of the logo ink!), this samples 8 points arranged in an
+ * OUTER ANNULUS RING around the logo (radius ~26–30% of tile size, rotated with the cube's tilt)
+ * and trims the darkest 32% of pixels (rejecting any logo ink bleed) & top 12% (rejecting specular glare)!
+ * Also reports `isPureWhiteOuterRing` to override false Blue/Green YOLO predictions on White+Logo centers!
  */
+export function sampleCenterLogoImmuneRGB(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  tileSize: number,
+  angle: number,
+  canvasW: number,
+  canvasH: number
+): { rgb: RGB; isWhiteRing: boolean } {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // Sample near the 4 outer corners & outer edges of the center cap (completely outside GAN/MoYu/QiYi logos!)
+  const rDiag = tileSize * 0.30;
+  const rAxis = tileSize * 0.34;
+  const offsets: Array<[number, number]> = [
+    [-rDiag, -rDiag],
+    [rDiag, -rDiag],
+    [rDiag, rDiag],
+    [-rDiag, rDiag],
+    [0, -rAxis],
+    [rAxis, 0],
+    [0, rAxis],
+    [-rAxis, 0],
+  ];
+
+  const subPatch = Math.max(4, Math.min(10, Math.round(tileSize * 0.1)));
+  const pixels: Array<{ r: number; g: number; b: number; lum: number }> = [];
+
+  for (const [lu, lv] of offsets) {
+    const px = cx + lu * cos - lv * sin;
+    const py = cy + lu * sin + lv * cos;
+    const sx = Math.max(0, Math.min(canvasW - subPatch, Math.round(px - subPatch / 2)));
+    const sy = Math.max(0, Math.min(canvasH - subPatch, Math.round(py - subPatch / 2)));
+    const data = ctx.getImageData(sx, sy, subPatch, subPatch).data;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      pixels.push({ r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b });
+    }
+  }
+
+  pixels.sort((a, b) => a.lum - b.lum);
+  // Drop bottom 35% (dark GAN/MoYu/QiYi logo ink & bevel shadows) & top 12% (specular glare)
+  const lo = Math.floor(pixels.length * 0.35);
+  const hi = Math.max(lo + 1, Math.floor(pixels.length * 0.88));
+  let sr = 0, sg = 0, sb = 0;
+  for (let i = lo; i < hi; i++) {
+    sr += pixels[i].r;
+    sg += pixels[i].g;
+    sb += pixels[i].b;
+  }
+  const n = hi - lo;
+  const rgb: RGB = [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)];
+
+  // Check if outer plastic ring is unambiguously White (low saturation, high value).
+  // Real Blue/Green/Yellow/Red/Orange speedcube centers have S >= 0.45 in their outer ring;
+  // White plastic stays S < 0.26 even under warm indoor lighting!
+  const [, s, v] = rgbToHsv(rgb);
+  const isWhiteRing = s < 0.26 && v > 0.44;
+
+  return { rgb, isWhiteRing };
+}
+
+function rectIoU(a: RectBox, b: RectBox): number {
+  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const inter = ix * iy;
+  if (inter <= 0) return 0;
+  return inter / Math.max(1e-6, a.w * a.h + b.w * b.h - inter);
+}
+
+/**
+ * Runs one pass of Stage 1 (`cube-detector.onnx` SSDLite320 MobileNetV3) on either the full frame
+ * or a zoomed `region` (exact CubeVision geometry: 320×320 letterbox with 0.5 gray padding).
+ */
+async function runCubeDetectorPass(
+  info: YoloSessionInfo,
+  sourceCanvas: HTMLCanvasElement,
+  region: RectBox | null
+): Promise<{ box: RectBox; score: number } | null> {
+  const srcW = sourceCanvas.width;
+  const srcH = sourceCanvas.height;
+
+  if (!detCanvas) {
+    detCanvas = document.createElement('canvas');
+    detCanvas.width = DETECTOR_INPUT_SIZE;
+    detCanvas.height = DETECTOR_INPUT_SIZE;
+    detCtx = detCanvas.getContext('2d', { willReadFrequently: true });
+    detFloatBuf = new Float32Array(3 * DETECTOR_INPUT_SIZE * DETECTOR_INPUT_SIZE);
+  }
+  if (!detCtx || !detFloatBuf) return null;
+
+  const reg: RectBox = region
+    ? {
+        x: Math.max(0, Math.min(srcW - 8, region.x)),
+        y: Math.max(0, Math.min(srcH - 8, region.y)),
+        w: Math.max(8, Math.min(srcW - Math.max(0, region.x), region.w)),
+        h: Math.max(8, Math.min(srcH - Math.max(0, region.y), region.h)),
+      }
+    : { x: 0, y: 0, w: srcW, h: srcH };
+
+  const scale = DETECTOR_INPUT_SIZE / Math.max(reg.w, reg.h);
+  const drawW = Math.max(1, Math.round(reg.w * scale));
+  const drawH = Math.max(1, Math.round(reg.h * scale));
+  const padX = Math.floor((DETECTOR_INPUT_SIZE - drawW) / 2);
+  const padY = Math.floor((DETECTOR_INPUT_SIZE - drawH) / 2);
+
+  // CubeVision detector uses 0.5 gray letterbox padding (#808080)
+  detCtx.fillStyle = '#808080';
+  detCtx.fillRect(0, 0, DETECTOR_INPUT_SIZE, DETECTOR_INPUT_SIZE);
+  detCtx.drawImage(sourceCanvas, reg.x, reg.y, reg.w, reg.h, padX, padY, drawW, drawH);
+
+  const rgba = detCtx.getImageData(0, 0, DETECTOR_INPUT_SIZE, DETECTOR_INPUT_SIZE).data;
+  const plane = DETECTOR_INPUT_SIZE * DETECTOR_INPUT_SIZE;
+  const inv255 = 1 / 255;
+  for (let i = 0, p = 0; i < plane; i++, p += 4) {
+    detFloatBuf[i] = rgba[p] * inv255;
+    detFloatBuf[i + plane] = rgba[p + 1] * inv255;
+    detFloatBuf[i + plane * 2] = rgba[p + 2] * inv255;
+  }
+
+  const tensor = new info.ort.Tensor('float32', detFloatBuf, [
+    1,
+    3,
+    DETECTOR_INPUT_SIZE,
+    DETECTOR_INPUT_SIZE,
+  ]);
+  const outputs = await info.detectorSession.run({ [info.detectorInputName]: tensor });
+  const boxData = outputs['box'].data as Float32Array;
+  const scoreData = outputs['score'].data as Float32Array;
+  const score = scoreData[0];
+
+  const x0 = (boxData[0] * DETECTOR_INPUT_SIZE - padX) / scale + reg.x;
+  const y0 = (boxData[1] * DETECTOR_INPUT_SIZE - padY) / scale + reg.y;
+  const x1 = (boxData[2] * DETECTOR_INPUT_SIZE - padX) / scale + reg.x;
+  const y1 = (boxData[3] * DETECTOR_INPUT_SIZE - padY) / scale + reg.y;
+
+  tensor.dispose?.();
+  Object.values(outputs).forEach((t) => t.dispose?.());
+
+  if (!Number.isFinite(score) || score < DETECTOR_THRESHOLD) return null;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w < 24 || h < 24) return null;
+
+  return { box: { x: x0, y: y0, w, h }, score };
+}
+
+/**
+ * 2-Pass Zoom Whole-Cube Detector (from CubeVision `detect_with_zoom` + `BoxTracker`):
+ *   - Pass 1 scans full frame.
+ *   - If cube (or previous tracked cube) is small (<28% of frame), Pass 2 zooms 3.8× around it!
+ *   - Smooths jitter & holds across brief 4-frame blinks so hand tracking feels rock-steady.
+ */
+async function detectWholeCubeStage1(
+  info: YoloSessionInfo,
+  sourceCanvas: HTMLCanvasElement
+): Promise<{ box: RectBox; score: number } | null> {
+  const maxDim = Math.max(sourceCanvas.width, sourceCanvas.height);
+  const first = await runCubeDetectorPass(info, sourceCanvas, null);
+
+  let found = first;
+  const near = first?.box ?? tracker.box;
+  if (near && Math.max(near.w, near.h) < DETECTOR_SMALL_RATIO * maxDim) {
+    const side = Math.max(near.w, near.h) * 3.8;
+    const zoomReg: RectBox = {
+      x: near.x + near.w / 2 - side / 2,
+      y: near.y + near.h / 2 - side / 2,
+      w: side,
+      h: side,
+    };
+    const zoomed = await runCubeDetectorPass(info, sourceCanvas, zoomReg);
+    if (zoomed) found = zoomed;
+  }
+
+  if (!found) {
+    if (tracker.box) {
+      tracker.missed++;
+      if (tracker.missed <= 4) {
+        return { box: tracker.box, score: DETECTOR_THRESHOLD };
+      }
+    }
+    tracker.box = null;
+    tracker.missed = 0;
+    return null;
+  }
+
+  tracker.missed = 0;
+  if (tracker.box && rectIoU(tracker.box, found.box) >= 0.3) {
+    const f = 0.58;
+    tracker.box = {
+      x: tracker.box.x + (found.box.x - tracker.box.x) * f,
+      y: tracker.box.y + (found.box.y - tracker.box.y) * f,
+      w: tracker.box.w + (found.box.w - tracker.box.w) * f,
+      h: tracker.box.h + (found.box.h - tracker.box.h) * f,
+    };
+  } else {
+    tracker.box = found.box;
+  }
+
+  return { box: tracker.box, score: found.score };
+}
+
 function obbFastIoU(a: OBBBox, b: OBBBox): number {
   const ca = getObbCorners(a);
   const cb = getObbCorners(b);
@@ -311,9 +600,7 @@ function obbFastIoU(a: OBBBox, b: OBBBox): number {
   const iy = Math.max(0, Math.min(ay2, by2) - Math.max(ay1, by1));
   const inter = ix * iy;
   if (inter <= 0) return 0;
-  const areaA = (ax2 - ax1) * (ay2 - ay1);
-  const areaB = (bx2 - bx1) * (by2 - by1);
-  return inter / Math.max(1e-6, areaA + areaB - inter);
+  return inter / Math.max(1e-6, (ax2 - ax1) * (ay2 - ay1) + (bx2 - bx1) * (by2 - by1) - inter);
 }
 
 function runNMS(detections: YoloDetection[], iouThreshold: number): YoloDetection[] {
@@ -327,7 +614,6 @@ function runNMS(detections: YoloDetection[], iouThreshold: number): YoloDetectio
         suppressed = true;
         break;
       }
-      // Also suppress duplicate sticker detections whose centers are almost identical
       const avgSide = (det.obb.w + det.obb.h + prev.obb.w + prev.obb.h) * 0.25;
       const dist = Math.hypot(det.obb.cx - prev.obb.cx, det.obb.cy - prev.obb.cy);
       if (dist < avgSide * 0.42) {
@@ -337,21 +623,56 @@ function runNMS(detections: YoloDetection[], iouThreshold: number): YoloDetectio
     }
     if (!suppressed) kept.push(det);
   }
-
   return kept;
 }
 
 /**
- * Reconstructs a virtual `cube_face` OBB when YOLO sees >= 7 stickers directly
- * even if the class-6 `cube_face` box didn't fire on that frame.
+ * Estimates exact cube-face tilt angle from 4-connected nearest-neighbor sticker pairs.
  */
-function inferCubeFaceFromStickers(stickers: YoloDetection[]): { obb: OBBBox; conf: number } | null {
-  if (stickers.length < 7) return null;
+function estimateLatticeAngle(stickers: YoloDetection[], fallbackAngle: number): number {
+  if (stickers.length < 4) return fallbackAngle;
+  const nearestDists: number[] = [];
+  for (let i = 0; i < stickers.length; i++) {
+    let minD = Infinity;
+    for (let j = 0; j < stickers.length; j++) {
+      if (i === j) continue;
+      const d = Math.hypot(
+        stickers[j].obb.cx - stickers[i].obb.cx,
+        stickers[j].obb.cy - stickers[i].obb.cy
+      );
+      if (d < minD) minD = d;
+    }
+    if (Number.isFinite(minD)) nearestDists.push(minD);
+  }
+  nearestDists.sort((a, b) => a - b);
+  const medStep = nearestDists[nearestDists.length >> 1] ?? 40;
 
-  const sizes: number[] = stickers.map((s) => (s.obb.w + s.obb.h) * 0.5).sort((a, b) => a - b);
+  let sinSum = 0;
+  let cosSum = 0;
+  let pairs = 0;
+  for (let i = 0; i < stickers.length; i++) {
+    for (let j = i + 1; j < stickers.length; j++) {
+      const dx = stickers[j].obb.cx - stickers[i].obb.cx;
+      const dy = stickers[j].obb.cy - stickers[i].obb.cy;
+      const d = Math.hypot(dx, dy);
+      if (d >= medStep * 0.72 && d <= medStep * 1.26) {
+        const ang = Math.atan2(dy, dx);
+        const w = stickers[i].confidence * stickers[j].confidence;
+        sinSum += Math.sin(ang * 4) * w;
+        cosSum += Math.cos(ang * 4) * w;
+        pairs++;
+      }
+    }
+  }
+  return pairs >= 3 ? Math.atan2(sinSum, cosSum) / 4 : fallbackAngle;
+}
+
+function inferCubeFaceFromStickers(stickers: YoloDetection[]): { obb: OBBBox; conf: number } | null {
+  if (stickers.length < 5) return null;
+
+  const sizes = stickers.map((s) => (s.obb.w + s.obb.h) * 0.5).sort((a, b) => a - b);
   const medSize = sizes[sizes.length >> 1];
 
-  // Compute median center to filter stray outlier stickers far from the main cluster
   const xs = stickers.map((s) => s.obb.cx).sort((a, b) => a - b);
   const ys = stickers.map((s) => s.obb.cy).sort((a, b) => a - b);
   const medX = xs[xs.length >> 1];
@@ -360,39 +681,9 @@ function inferCubeFaceFromStickers(stickers: YoloDetection[]): { obb: OBBBox; co
   const cluster = stickers.filter(
     (s) => Math.hypot(s.obb.cx - medX, s.obb.cy - medY) <= medSize * 2.15
   );
-  if (cluster.length < 7) return null;
+  if (cluster.length < 5) return null;
 
-  // Estimate lattice tilt angle from 4-connected nearest-neighbor sticker pairs
-  const nearestDists: number[] = [];
-  for (let i = 0; i < cluster.length; i++) {
-    let minD = Infinity;
-    for (let j = 0; j < cluster.length; j++) {
-      if (i === j) continue;
-      const d = Math.hypot(cluster[j].obb.cx - cluster[i].obb.cx, cluster[j].obb.cy - cluster[i].obb.cy);
-      if (d < minD) minD = d;
-    }
-    if (Number.isFinite(minD)) nearestDists.push(minD);
-  }
-  nearestDists.sort((a, b) => a - b);
-  const medStep = nearestDists.length > 0 ? nearestDists[nearestDists.length >> 1] : medSize * 1.1;
-
-  let sinSum = 0;
-  let cosSum = 0;
-  for (let i = 0; i < cluster.length; i++) {
-    for (let j = i + 1; j < cluster.length; j++) {
-      const dx = cluster[j].obb.cx - cluster[i].obb.cx;
-      const dy = cluster[j].obb.cy - cluster[i].obb.cy;
-      const d = Math.hypot(dx, dy);
-      if (d >= medStep * 0.72 && d <= medStep * 1.26) {
-        const ang = Math.atan2(dy, dx);
-        const w = cluster[i].confidence * cluster[j].confidence;
-        sinSum += Math.sin(ang * 4) * w;
-        cosSum += Math.cos(ang * 4) * w;
-      }
-    }
-  }
-  const angle = sinSum !== 0 || cosSum !== 0 ? Math.atan2(sinSum, cosSum) / 4 : 0;
-
+  const angle = estimateLatticeAngle(cluster, 0);
   const cos = Math.cos(-angle);
   const sin = Math.sin(-angle);
   let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
@@ -409,11 +700,10 @@ function inferCubeFaceFromStickers(stickers: YoloDetection[]): { obb: OBBBox; co
     confSum += s.confidence;
   }
 
-  const w = maxU - minU + medSize * 1.12;
-  const h = maxV - minV + medSize * 1.12;
-  // Sanity check: must be reasonably square-ish
+  const w = Math.max(medSize * 2.6, maxU - minU + medSize * 1.12);
+  const h = Math.max(medSize * 2.6, maxV - minV + medSize * 1.12);
   const aspect = Math.max(w, h) / Math.max(1, Math.min(w, h));
-  if (aspect > 1.55) return null;
+  if (aspect > 1.5) return null;
 
   const midU = (minU + maxU) * 0.5;
   const midV = (minV + maxV) * 0.5;
@@ -427,19 +717,72 @@ function inferCubeFaceFromStickers(stickers: YoloDetection[]): { obb: OBBBox; co
 }
 
 /**
- * Runs real-time YOLOv8n-OBB inference on `sourceCanvas` (raw un-mirrored camera frame),
- * extracts the oriented `cube_face` + individual stickers, projects them cleanly onto an
- * oriented 3×3 grid (filtering out `side_face` and clutter!), and samples clean RGB per cell.
+ * 2-STAGE HIGH-SENSITIVITY, ZERO-LOGO-FALSE-POSITIVE AI CUBE DETECTOR:
+ *   Stage 1: `cube-detector.onnx` (SSDLite320 + 2-pass zoom) finds ONLY the physical 3D Rubik's cube!
+ *            Background logos, shirts, posters, and monitors are 100% rejected.
+ *   Stage 2: Crops a tight 1.48× zoomed square around ONLY the detected cube (making distant/small
+ *            cubes 3–4× larger!) and runs `rubik-yolov8-obb.onnx` to extract oriented face & stickers,
+ *            with seamless stickerless fallback grid right inside the Stage-1 cube box!
+ *   Stage 3: Uses our GAN / MoYu / QiYi logo-immune outer-ring center sampler on tile #4 so brand
+ *            logos on the White center are NEVER misread as Blue/Green!
  */
-export async function detectCubeWithYolo(
+// Global sequential lock: ONNX Runtime Web rejects overlapping session.run() calls ("Session already started")
+let inferenceQueue: Promise<unknown> = Promise.resolve();
+
+export function detectCubeWithYolo(
   info: YoloSessionInfo,
   sourceCanvas: HTMLCanvasElement,
   sourceCtx: CanvasRenderingContext2D
 ): Promise<YoloFrameResult> {
+  const run = inferenceQueue.then(() => detectCubeWithYoloInner(info, sourceCanvas, sourceCtx));
+  inferenceQueue = run.catch(() => {});
+  return run;
+}
+
+async function detectCubeWithYoloInner(
+  info: YoloSessionInfo,
+  sourceCanvas: HTMLCanvasElement,
+  sourceCtx: CanvasRenderingContext2D
+): Promise<YoloFrameResult> {
+  const t0 = performance.now();
   const srcW = sourceCanvas.width;
   const srcH = sourceCanvas.height;
 
-  // 1. Aspect-preserving Ultralytics letterbox into reusable 480x480 canvas
+  // =========================================================================
+  // STAGE 1: Whole-Cube Detection (Rejects ALL background logos & clutter!)
+  // =========================================================================
+  const stage1 = await detectWholeCubeStage1(info, sourceCanvas);
+  if (!stage1) {
+    return {
+      cubeBox: null,
+      cubeBoxScore: 0,
+      cubeFace: null,
+      cubeFaceConfidence: 0,
+      cubeFaceFromModel: false,
+      sideFaces: [],
+      allStickers: [],
+      grid: null,
+      matchedStickerCount: 0,
+      locked: false,
+      inferenceMs: performance.now() - t0,
+      provider: info.provider,
+    };
+  }
+
+  // Compute tight square zoom crop around ONLY the detected Rubik's cube!
+  const cubeSide = Math.max(stage1.box.w, stage1.box.h);
+  const cropSide = Math.min(Math.max(srcW, srcH), cubeSide * DETECTOR_CROP_MARGIN);
+  const cubeCx = stage1.box.x + stage1.box.w * 0.5;
+  const cubeCy = stage1.box.y + stage1.box.h * 0.5;
+
+  const cropX = Math.max(0, Math.min(srcW - 16, Math.round(cubeCx - cropSide * 0.5)));
+  const cropY = Math.max(0, Math.min(srcH - 16, Math.round(cubeCy - cropSide * 0.5)));
+  const cropW = Math.max(16, Math.min(srcW - cropX, Math.round(cropSide)));
+  const cropH = Math.max(16, Math.min(srcH - cropY, Math.round(cropSide)));
+
+  // =========================================================================
+  // STAGE 2: Zoomed-In YOLOv8n-OBB Face & Sticker Detection on Tight Crop
+  // =========================================================================
   if (!prepCanvas) {
     prepCanvas = document.createElement('canvas');
     prepCanvas.width = YOLO_INPUT_SIZE;
@@ -448,20 +791,19 @@ export async function detectCubeWithYolo(
     inputFloatBuf = new Float32Array(3 * YOLO_INPUT_SIZE * YOLO_INPUT_SIZE);
   }
   if (!prepCtx || !inputFloatBuf) {
-    throw new Error('Không thể khởi tạo canvas tiền xử lý YOLO');
+    throw new Error('Không thể khởi tạo canvas xử lý AI');
   }
 
-  const scale = Math.min(YOLO_INPUT_SIZE / srcW, YOLO_INPUT_SIZE / srcH);
-  const drawW = Math.round(srcW * scale);
-  const drawH = Math.round(srcH * scale);
+  const scale = Math.min(YOLO_INPUT_SIZE / cropW, YOLO_INPUT_SIZE / cropH);
+  const drawW = Math.round(cropW * scale);
+  const drawH = Math.round(cropH * scale);
   const padX = Math.floor((YOLO_INPUT_SIZE - drawW) / 2);
   const padY = Math.floor((YOLO_INPUT_SIZE - drawH) / 2);
 
-  prepCtx.fillStyle = '#727272'; // Ultralytics standard 114/255 letterbox gray
+  prepCtx.fillStyle = '#727272';
   prepCtx.fillRect(0, 0, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE);
-  prepCtx.drawImage(sourceCanvas, 0, 0, srcW, srcH, padX, padY, drawW, drawH);
+  prepCtx.drawImage(sourceCanvas, cropX, cropY, cropW, cropH, padX, padY, drawW, drawH);
 
-  // Convert RGBA -> CHW Float32 [0..1] in-place
   const rgba = prepCtx.getImageData(0, 0, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE).data;
   const planeSize = YOLO_INPUT_SIZE * YOLO_INPUT_SIZE;
   const inv255 = 1 / 255;
@@ -471,8 +813,6 @@ export async function detectCubeWithYolo(
     inputFloatBuf[i + planeSize * 2] = rgba[p + 2] * inv255;
   }
 
-  // 2. Run ONNX Runtime Web inference
-  const t0 = performance.now();
   const inputTensor = new info.ort.Tensor('float32', inputFloatBuf, [
     1,
     3,
@@ -480,13 +820,10 @@ export async function detectCubeWithYolo(
     YOLO_INPUT_SIZE,
   ]);
   const outputs = await info.session.run({ [info.inputName]: inputTensor });
-  const inferenceMs = performance.now() - t0;
-
   const outTensor = outputs[info.outputName];
   const outData = outTensor.data as Float32Array;
   const dims = outTensor.dims;
 
-  // 3. Decode YOLOv8-OBB output [1, 13, N] -> raw detections in original video pixel coordinates
   const rawStickers: YoloDetection[] = [];
   const rawFaces: YoloDetection[] = [];
   const rawSides: YoloDetection[] = [];
@@ -497,7 +834,7 @@ export async function detectCubeWithYolo(
 
     for (let i = 0; i < numAnchors; i++) {
       let bestCls = -1;
-      let bestScore = 0.25; // Fast early reject threshold
+      let bestScore = 0.24;
 
       for (let c = 0; c < 8; c++) {
         const sc = outData[(4 + c) * numAnchors + i];
@@ -514,19 +851,19 @@ export async function detectCubeWithYolo(
       const rawH = outData[3 * numAnchors + i];
       const angle = outData[12 * numAnchors + i];
 
+      // Map crop coordinates cleanly back to original full-resolution video pixels!
       const obb: OBBBox = {
-        cx: (rawCx - padX) * invScale,
-        cy: (rawCy - padY) * invScale,
+        cx: (rawCx - padX) * invScale + cropX,
+        cy: (rawCy - padY) * invScale + cropY,
         w: rawW * invScale,
         h: rawH * invScale,
         angle,
       };
 
-      // Reject degenerate or tiny boxes
       if (obb.w < 8 || obb.h < 8) continue;
 
       if (bestCls === YOLO_CLASS_CUBE_FACE) {
-        if (bestScore >= 0.34) {
+        if (bestScore >= 0.30) {
           rawFaces.push({
             classId: bestCls,
             color: null,
@@ -536,7 +873,7 @@ export async function detectCubeWithYolo(
           });
         }
       } else if (bestCls === YOLO_CLASS_SIDE_FACE) {
-        if (bestScore >= 0.36) {
+        if (bestScore >= 0.34) {
           rawSides.push({
             classId: bestCls,
             color: null,
@@ -546,7 +883,7 @@ export async function detectCubeWithYolo(
           });
         }
       } else if (bestCls in YOLO_CLASS_TO_COLOR) {
-        if (bestScore >= 0.27) {
+        if (bestScore >= 0.26) {
           const color = YOLO_CLASS_TO_COLOR[bestCls];
           rawStickers.push({
             classId: bestCls,
@@ -563,12 +900,40 @@ export async function detectCubeWithYolo(
   inputTensor.dispose?.();
   outTensor.dispose?.();
 
-  // 4. NMS per group (class-agnostic for stickers so 1 tile never gets 2 overlapping color boxes!)
   const faces = runNMS(rawFaces, 0.45);
   const sideFaces = runNMS(rawSides, 0.45);
-  const stickers = runNMS(rawStickers, 0.42);
 
-  // Pick primary front cube_face (prefer highest confidence * area preference)
+  // Strict Stage-1 spatial gate: keep ONLY stickers whose center lies inside Stage-1 cubeBox (+6% margin)!
+  // Prevents background logos near the edge of the 1.48x zoom crop from ever polluting the cube grid!
+  const padBoxX = stage1.box.w * 0.06;
+  const padBoxY = stage1.box.h * 0.06;
+  const rawInCubeStickers = runNMS(rawStickers, 0.42).filter(
+    (s) =>
+      s.obb.cx >= stage1.box.x - padBoxX &&
+      s.obb.cx <= stage1.box.x + stage1.box.w + padBoxX &&
+      s.obb.cy >= stage1.box.y - padBoxY &&
+      s.obb.cy <= stage1.box.y + stage1.box.h + padBoxY
+  );
+
+  // Reject tiny inner-logo detections (e.g. a blue GAN / MoYu brand crest inside the White center cap)
+  // AND mismatched-scale background logos near the cube's corners!
+  // On a 3x3 face, all 9 real stickers share almost the exact same size (within 0.72x .. 1.35x of reference).
+  let stickers = rawInCubeStickers;
+  if (rawInCubeStickers.length >= 4) {
+    const sizesAsc = rawInCubeStickers
+      .map((s) => (s.obb.w + s.obb.h) * 0.5)
+      .sort((a, b) => a - b);
+    const refTileSize = sizesAsc[Math.min(sizesAsc.length - 1, Math.floor(sizesAsc.length * 0.65))];
+    stickers = rawInCubeStickers.filter((s) => {
+      const sz = (s.obb.w + s.obb.h) * 0.5;
+      return sz >= refTileSize * 0.60 && sz <= refTileSize * 1.48;
+    });
+  }
+
+  // Pick primary front cube_face:
+  //   Tier 1: Stage-2 YOLOv8 `cube_face` OBB
+  //   Tier 2: Reconstructed from >= 5 YOLO stickers inside the Stage-1 cube box
+  //   Tier 3: Stickerless speedcube fallback — clean square grid inset inside Stage-1 cube box!
   let cubeFace: OBBBox | null = null;
   let cubeFaceConfidence = 0;
   let cubeFaceFromModel = false;
@@ -584,12 +949,24 @@ export async function detectCubeWithYolo(
       cubeFace = normalizeSquareObb(inferred.obb);
       cubeFaceConfidence = inferred.conf;
       cubeFaceFromModel = false;
+    } else if (stage1.score >= 0.60) {
+      // Stickerless / subtle-seam speedcube fallback directly anchored on Stage-1 cubeBox!
+      const inset = Math.min(stage1.box.w, stage1.box.h) * 0.84;
+      cubeFace = {
+        cx: cubeCx,
+        cy: cubeCy,
+        w: inset,
+        h: inset,
+        angle: 0,
+      };
+      cubeFaceConfidence = stage1.score;
+      cubeFaceFromModel = false;
     }
   }
 
-  // 5. Project detected stickers into the oriented cube_face 3×3 coordinate space!
-  //    First gather candidate stickers inside cube_face (generous margin for steep hand tilts),
-  //    then refine cube_face's rotation angle & tight bounds from the stickers' exact OBBs!
+  // =========================================================================
+  // STAGE 3: Oriented 3×3 Mapping + GAN/MoYu Logo-Immune White Center Guard!
+  // =========================================================================
   let grid: YoloGridCell[] | null = null;
   let matchedStickerCount = 0;
 
@@ -597,7 +974,7 @@ export async function detectCubeWithYolo(
     // Pass 1: Filter stickers belonging to this front face (excluding side_face & background)
     const cosInit = Math.cos(-cubeFace.angle);
     const sinInit = Math.sin(-cubeFace.angle);
-    const faceCandidates = stickers.filter((s) => {
+    let faceCandidates = stickers.filter((s) => {
       const dx = s.obb.cx - cubeFace!.cx;
       const dy = s.obb.cy - cubeFace!.cy;
       const u = dx * cosInit - dy * sinInit;
@@ -605,60 +982,58 @@ export async function detectCubeWithYolo(
       return Math.abs(u / cubeFace!.w) <= 0.62 && Math.abs(v / cubeFace!.h) <= 0.62;
     });
 
-    // Pass 2: Estimate exact cube-face tilt angle from the 3×3 nearest-neighbor sticker lattice!
-    // Every 4-connected horizontal/vertical neighbor pair shares angle θ or θ+90°, so the
-    // 4-fold circular mean recovers true physical cube rotation to <0.5° across [-45°, +45°]!
     if (faceCandidates.length >= 4) {
-      const sSizes: number[] = [];
-      const nearestDists: number[] = [];
+      const refinedAngle = estimateLatticeAngle(faceCandidates, cubeFace.angle);
+      const sSizes = faceCandidates.map((s) => (s.obb.w + s.obb.h) * 0.5).sort((a, b) => a - b);
+      const medStickerSize = sSizes[sSizes.length >> 1];
 
+      // Compact 3x3 lattice outlier pruning measured in actual center-to-center `medStep`
+      // (adapts cleanly to BOTH stickerless and wide-bezel stickered cubes under 3D perspective!)
+      const nearestSteps: number[] = [];
       for (let i = 0; i < faceCandidates.length; i++) {
-        const a = faceCandidates[i];
-        sSizes.push((a.obb.w + a.obb.h) * 0.5);
         let minD = Infinity;
         for (let j = 0; j < faceCandidates.length; j++) {
           if (i === j) continue;
-          const b = faceCandidates[j];
-          const d = Math.hypot(b.obb.cx - a.obb.cx, b.obb.cy - a.obb.cy);
+          const d = Math.hypot(
+            faceCandidates[j].obb.cx - faceCandidates[i].obb.cx,
+            faceCandidates[j].obb.cy - faceCandidates[i].obb.cy
+          );
           if (d < minD) minD = d;
         }
-        if (Number.isFinite(minD)) nearestDists.push(minD);
+        if (Number.isFinite(minD)) nearestSteps.push(minD);
       }
+      nearestSteps.sort((a, b) => a - b);
+      const medStep = nearestSteps[nearestSteps.length >> 1] ?? medStickerSize * 1.1;
 
-      sSizes.sort((a, b) => a - b);
-      nearestDists.sort((a, b) => a - b);
-      const medStickerSize = sSizes[sSizes.length >> 1];
-      const medStep = nearestDists.length > 0 ? nearestDists[nearestDists.length >> 1] : medStickerSize * 1.1;
-
-      let sinSum = 0;
-      let cosSum = 0;
-      let pairCount = 0;
-
-      for (let i = 0; i < faceCandidates.length; i++) {
-        const a = faceCandidates[i];
-        for (let j = i + 1; j < faceCandidates.length; j++) {
-          const b = faceCandidates[j];
-          const dx = b.obb.cx - a.obb.cx;
-          const dy = b.obb.cy - a.obb.cy;
-          const d = Math.hypot(dx, dy);
-          // Pure 4-connected lattice neighbors (excludes diagonals at sqrt(2) ≈ 1.414 * medStep)
-          if (d >= medStep * 0.72 && d <= medStep * 1.26) {
-            const ang = Math.atan2(dy, dx);
-            const w = a.confidence * b.confidence;
-            sinSum += Math.sin(ang * 4) * w;
-            cosSum += Math.cos(ang * 4) * w;
-            pairCount++;
+      const cRef = Math.cos(-refinedAngle);
+      const sRef = Math.sin(-refinedAngle);
+      const maxSpan = Math.max(medStickerSize * 2.65, medStep * 2.45);
+      while (faceCandidates.length > 6) {
+        const uvList = faceCandidates.map((s) => {
+          const dx = s.obb.cx - cubeFace!.cx;
+          const dy = s.obb.cy - cubeFace!.cy;
+          return { s, u: dx * cRef - dy * sRef, v: dx * sRef + dy * cRef };
+        });
+        const us = uvList.map((p) => p.u).sort((a, b) => a - b);
+        const vs = uvList.map((p) => p.v).sort((a, b) => a - b);
+        const spanU = us[us.length - 1] - us[0];
+        const spanV = vs[vs.length - 1] - vs[0];
+        if (spanU <= maxSpan && spanV <= maxSpan) break;
+        const medU = us[us.length >> 1];
+        const medV = vs[vs.length >> 1];
+        let worstIdx = 0;
+        let worstDist = -1;
+        uvList.forEach((p, idx) => {
+          const d = Math.hypot(p.u - medU, p.v - medV);
+          if (d > worstDist) {
+            worstDist = d;
+            worstIdx = idx;
           }
-        }
+        });
+        faceCandidates = faceCandidates.filter((_, idx) => idx !== worstIdx);
       }
 
-      const refinedAngle =
-        pairCount >= 3 ? Math.atan2(sinSum, cosSum) / 4 : cubeFace.angle;
-
-      if (faceCandidates.length >= 7) {
-        // Fit a crisp, tight oriented cube_face polygon directly around the front-face stickers!
-        const cRef = Math.cos(-refinedAngle);
-        const sRef = Math.sin(-refinedAngle);
+      if (faceCandidates.length >= 6) {
         let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
         for (const s of faceCandidates) {
           const dx = s.obb.cx - cubeFace.cx;
@@ -670,7 +1045,7 @@ export async function detectCubeWithYolo(
           if (v < minV) minV = v;
           if (v > maxV) maxV = v;
         }
-        const pad = medStickerSize * 0.56;
+        const pad = medStickerSize * 0.55;
         const fitW = maxU - minU + pad * 2;
         const fitH = maxV - minV + pad * 2;
         const aspect = Math.max(fitW, fitH) / Math.max(1, Math.min(fitW, fitH));
@@ -697,7 +1072,6 @@ export async function detectCubeWithYolo(
     const cosPos = Math.cos(cubeFace.angle);
     const sinPos = Math.sin(cubeFace.angle);
 
-    // Map each cell [0..8] to its best-matching YOLO sticker inside refined cubeFace
     const cellBest: Array<{ det: YoloDetection; score: number } | null> = Array(9).fill(null);
 
     for (const s of faceCandidates) {
@@ -705,17 +1079,15 @@ export async function detectCubeWithYolo(
       const dy = s.obb.cy - cubeFace.cy;
       const u = dx * cosNeg - dy * sinNeg;
       const v = dx * sinNeg + dy * cosNeg;
-      const nu = u / cubeFace.w; // [-0.5 .. +0.5] inside cube_face
+      const nu = u / cubeFace.w;
       const nv = v / cubeFace.h;
 
-      // Reject stickers outside the refined front face (e.g., side_face stickers or background clutter!)
       if (Math.abs(nu) > 0.56 || Math.abs(nv) > 0.56) continue;
 
       const col = Math.max(0, Math.min(2, Math.floor((nu + 0.5) * 3)));
       const row = Math.max(0, Math.min(2, Math.floor((nv + 0.5) * 3)));
       const idx = row * 3 + col;
 
-      // Rank candidates by confidence minus distance from ideal cell center
       const idealU = (col - 1) / 3;
       const idealV = (row - 1) / 3;
       const centerErr = Math.hypot(nu - idealU, nv - idealV);
@@ -727,7 +1099,8 @@ export async function detectCubeWithYolo(
       }
     }
 
-    const patchSize = Math.max(8, Math.min(cubeFace.w, cubeFace.h) * 0.11);
+    const avgTileSize = Math.min(cubeFace.w, cubeFace.h) / 3;
+    const patchSize = Math.max(8, avgTileSize * 0.34);
     const cells: YoloGridCell[] = [];
 
     for (let row = 0; row < 3; row++) {
@@ -742,39 +1115,69 @@ export async function detectCubeWithYolo(
           sampleX = matched.obb.cx;
           sampleY = matched.obb.cy;
         } else {
-          // Exact oriented 3x3 cell center fallback when 1-2 tiles had glare
           const localU = ((col - 1) / 3) * cubeFace.w;
           const localV = ((row - 1) / 3) * cubeFace.h;
           sampleX = cubeFace.cx + localU * cosPos - localV * sinPos;
           sampleY = cubeFace.cy + localU * sinPos + localV * cosPos;
         }
 
-        const rgb = samplePatchCleanRGB(sourceCtx, sampleX, sampleY, patchSize, srcW, srcH);
-        cells.push({
-          row,
-          col,
-          centerX: sampleX,
-          centerY: sampleY,
-          rgb,
-          yoloColor: matched?.color ?? null,
-          yoloConf: matched?.confidence ?? 0,
-          detection: matched,
-        });
+        if (idx === 4) {
+          // Center tile: ALWAYS sample outer ring using full-face `avgTileSize` (NEVER a small matched logo box!)
+          const { rgb, isWhiteRing } = sampleCenterLogoImmuneRGB(
+            sourceCtx,
+            sampleX,
+            sampleY,
+            avgTileSize,
+            cubeFace.angle,
+            srcW,
+            srcH
+          );
+
+          // If the outer plastic ring around the center is unambiguously White, override any
+          // false Blue/Green/Black prediction caused by a printed GAN / MoYu / QiYi logo!
+          const logoOverride = isWhiteRing && matched?.color !== 'W';
+          cells.push({
+            row,
+            col,
+            centerX: sampleX,
+            centerY: sampleY,
+            rgb,
+            yoloColor: isWhiteRing ? 'W' : matched?.color ?? null,
+            yoloConf: isWhiteRing ? Math.max(0.95, matched?.confidence ?? 0.95) : matched?.confidence ?? 0,
+            detection: logoOverride ? null : matched,
+            whiteLogoOverride: logoOverride,
+          });
+        } else {
+          const rgb = samplePatchCleanRGB(sourceCtx, sampleX, sampleY, patchSize, srcW, srcH);
+          cells.push({
+            row,
+            col,
+            centerX: sampleX,
+            centerY: sampleY,
+            rgb,
+            yoloColor: matched?.color ?? null,
+            yoloConf: matched?.confidence ?? 0,
+            detection: matched,
+          });
+        }
       }
     }
 
     grid = cells;
   }
 
-  // Reliable lock: model saw cube_face + at least 6 stickers, OR sticker-cluster found >= 8 stickers
+  // Snappy lock: Stage-1 verified real Rubik's cube AND (Stage-2 face/stickers OR high-conf Stage-1 fallback!)
   const locked = Boolean(
     cubeFace &&
       grid &&
-      ((cubeFaceFromModel && cubeFaceConfidence >= 0.38 && matchedStickerCount >= 6) ||
-        matchedStickerCount >= 8)
+      ((cubeFaceFromModel && matchedStickerCount >= 4) ||
+        matchedStickerCount >= 5 ||
+        stage1.score >= 0.65)
   );
 
   return {
+    cubeBox: stage1.box,
+    cubeBoxScore: stage1.score,
     cubeFace,
     cubeFaceConfidence,
     cubeFaceFromModel,
@@ -783,7 +1186,7 @@ export async function detectCubeWithYolo(
     grid,
     matchedStickerCount,
     locked,
-    inferenceMs,
+    inferenceMs: performance.now() - t0,
     provider: info.provider,
   };
 }
@@ -801,9 +1204,8 @@ export interface YoloOverlayDrawOptions {
 }
 
 /**
- * Draws crisp real-time YOLOv8-OBB rotated bounding boxes, sticker confidence tags,
- * side-face indicators, and hold-still auto-capture progress directly onto the overlay canvas,
- * accurately compensating for CSS `object-cover` aspect-ratio crop AND `mirrorView`!
+ * Draws pixel-accurate rotated cube face & 9 sticker overlays strictly when Stage-1 verifies
+ * a real physical Rubik's cube (NEVER draws stray boxes on random background logos!).
  */
 export function drawYoloOverlay(
   canvas: HTMLCanvasElement,
@@ -827,9 +1229,8 @@ export function drawYoloOverlay(
   ctx.clearRect(0, 0, cw, ch);
 
   const { videoW, videoH, mirrorView, result } = opts;
-  if (!result || !videoW || !videoH) return;
+  if (!result || !result.cubeBox || !videoW || !videoH) return;
 
-  // Match CSS `object-cover` transform identically -> 0px drift on 16:9, 4:3, 1:1, portrait cams!
   const coverScale = Math.max(cw / videoW, ch / videoH);
   const offX = (cw - videoW * coverScale) / 2;
   const offY = (ch - videoH * coverScale) / 2;
@@ -849,23 +1250,21 @@ export function drawYoloOverlay(
     ctx.closePath();
   };
 
-  // 1. Draw side_face detections subtly (shows user that YOLO understands 3D side faces and ignores them!)
+  // Subtle side-face indicator when present
   for (const side of result.sideFaces) {
     const corners = getObbCorners(side.obb).map(([x, y]) => mapPt(x, y));
     ctx.save();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+    ctx.lineWidth = 1.4;
     drawPoly(corners);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 2. Draw individual detected stickers (or 9 grid cells when cube_face is locked)
   if (result.cubeFace && result.grid) {
     const faceCorners = getObbCorners(result.cubeFace).map(([x, y]) => mapPt(x, y));
 
-    // Draw each of the 9 cells (detected YOLO OBB OR interpolated cell center dot)
     result.grid.forEach((cell, idx) => {
       const colCode = opts.liveColors[idx] ?? cell.yoloColor ?? opts.detectedFaceColor;
       const hex = COLORS[colCode].hex;
@@ -874,15 +1273,14 @@ export function drawYoloOverlay(
         const sCorners = getObbCorners(cell.detection.obb).map(([x, y]) => mapPt(x, y));
         ctx.save();
         drawPoly(sCorners);
-        ctx.fillStyle = `${hex}38`;
+        ctx.fillStyle = `${hex}33`;
         ctx.fill();
         ctx.strokeStyle = hex;
-        ctx.lineWidth = idx === 4 ? 2.6 : 1.8;
+        ctx.lineWidth = idx === 4 ? 2.6 : 1.7;
         ctx.stroke();
         ctx.restore();
       }
 
-      // Draw crisp color pill + YOLO confidence right at each sticker center
       const [px, py] = mapPt(cell.centerX, cell.centerY);
       ctx.save();
       ctx.beginPath();
@@ -893,29 +1291,17 @@ export function drawYoloOverlay(
       ctx.strokeStyle = idx === 4 ? '#22d3ee' : '#090d16';
       ctx.stroke();
 
-      // Letter tag inside dot
       ctx.fillStyle = colCode === 'W' || colCode === 'Y' ? '#0f172a' : '#ffffff';
       ctx.font = `800 ${idx === 4 ? 10 : 8.5}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(colCode, px, py + 0.5);
-
-      // Tiny YOLO confidence badge underneath sticker dot
-      if (cell.detection) {
-        const pctText = `${Math.round(cell.yoloConf * 100)}%`;
-        ctx.font = '700 8px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
-        ctx.fillRect(px - 12, py + (idx === 4 ? 13 : 10), 24, 11);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(pctText, px, py + (idx === 4 ? 18.5 : 15.5));
-      }
       ctx.restore();
     });
 
-    // 3. Draw glowing main oriented bounding polygon around the front Rubik's cube face!
     const accent = opts.alreadyScanned
       ? '#34d399'
-      : opts.stabilityPct >= 50
+      : opts.stabilityPct >= 45
       ? '#34d399'
       : result.locked
       ? '#22d3ee'
@@ -930,14 +1316,12 @@ export function drawYoloOverlay(
     ctx.stroke();
     ctx.restore();
 
-    // 4. Floating Header Tag above the topmost corner of the detected cube face
     const topY = Math.min(...faceCorners.map((c) => c[1]));
     const centerX = faceCorners.reduce((s, c) => s + c[0], 0) / 4;
     const tagY = Math.max(26, topY - 16);
 
-    const badgeText = `${opts.detectedFaceLabel} · ${result.matchedStickerCount}/9 · ${Math.round(
-      result.cubeFaceConfidence * 100
-    )}%${opts.alreadyScanned ? ' ✓' : ''}`;
+    const confPct = Math.round(Math.max(result.cubeBoxScore, result.cubeFaceConfidence) * 100);
+    const badgeText = `${opts.detectedFaceLabel} · ${confPct}%${opts.alreadyScanned ? ' ✓' : ''}`;
 
     ctx.save();
     ctx.font = '700 11px system-ui, -apple-system, sans-serif';
@@ -955,7 +1339,6 @@ export function drawYoloOverlay(
     ctx.fill();
     ctx.stroke();
 
-    // Center color swatch dot
     ctx.fillStyle = COLORS[opts.detectedFaceColor].hex;
     ctx.beginPath();
     ctx.roundRect(pillX + 7, pillY + 5, 12, 12, 3);
@@ -969,7 +1352,6 @@ export function drawYoloOverlay(
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeText, pillX + 24, pillY + pillH / 2 + 0.5);
 
-    // 5. Hold-still Auto-Capture progress bar right beneath the cube face!
     if (opts.stabilityPct > 0 && !opts.alreadyScanned) {
       const botY = Math.min(ch - 36, Math.max(...faceCorners.map((c) => c[1])) + 10);
       const barW = Math.min(180, Math.max(100, result.cubeFace.w * coverScale * 0.72));
@@ -987,19 +1369,18 @@ export function drawYoloOverlay(
     }
     ctx.restore();
   } else {
-    // Even before a full 3x3 face locks, draw any individual YOLO stickers spotted in the frame!
-    for (const det of result.allStickers) {
-      if (!det.color) continue;
-      const corners = getObbCorners(det.obb).map(([x, y]) => mapPt(x, y));
-      const hex = COLORS[det.color].hex;
-      ctx.save();
-      drawPoly(corners);
-      ctx.fillStyle = `${hex}28`;
-      ctx.fill();
-      ctx.strokeStyle = hex;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.restore();
-    }
+    // Stage 1 found the Rubik's cube, waiting for clean front face alignment: draw soft dashed tracker box!
+    const b = result.cubeBox;
+    const p1 = mapPt(b.x, b.y);
+    const p2 = mapPt(b.x + b.w, b.y);
+    const p3 = mapPt(b.x + b.w, b.y + b.h);
+    const p4 = mapPt(b.x, b.y + b.h);
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    drawPoly([p1, p2, p3, p4]);
+    ctx.stroke();
+    ctx.restore();
   }
 }

@@ -38,6 +38,7 @@ import {
   drawYoloOverlay,
   getLoadedYoloInfo,
   loadYoloSession,
+  resetCubeTracker,
 } from '../scanner/yoloDetector';
 import type { YoloSessionInfo } from '../scanner/yoloDetector';
 import { Cube3D } from './Cube3D';
@@ -74,6 +75,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   // Real-time tracking refs (mutated inside async RAF/timer loop without re-renders)
   const prevRgbRef = useRef<RGB[]>([]);
   const prevColorsRef = useRef<ColorCode[]>([]);
+  const recentColorFramesRef = useRef<ColorCode[][]>([]);
+  const lastCapturedFaceRef = useRef<FaceName | null>(null);
   const stableFramesRef = useRef<number>(0);
   const cooldownUntilRef = useRef<number>(0);
   const yoloSessionRef = useRef<YoloSessionInfo | null>(getLoadedYoloInfo());
@@ -180,6 +183,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     setCamActive(false);
     setStabilityPct(0);
     stableFramesRef.current = 0;
+    recentColorFramesRef.current = [];
+    lastCapturedFaceRef.current = null;
+    resetCubeTracker();
     const ov = overlayCanvasRef.current;
     if (ov) {
       const ctx = ov.getContext('2d');
@@ -210,7 +216,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       stableFramesRef.current = 0;
       prevRgbRef.current = [];
       prevColorsRef.current = [];
-      cooldownUntilRef.current = performance.now() + 900;
+      recentColorFramesRef.current = [];
+      lastCapturedFaceRef.current = null;
+      resetCubeTracker();
+      cooldownUntilRef.current = performance.now() + 700;
       setCamActive(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -279,14 +288,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
           i === 4 ? CFOP_DEFAULT_CENTERS[targetFace] : classifiedPreview[i];
       }
 
-      // Flash + cooldown so user has smooth time to rotate Rubik to the next face
+      // Flash + short cooldown (immediately released early if user rotates to a different face!)
       setFlashSuccess(true);
-      setTimeout(() => setFlashSuccess(false), 320);
+      setTimeout(() => setFlashSuccess(false), 280);
       stableFramesRef.current = 0;
+      recentColorFramesRef.current = [];
+      lastCapturedFaceRef.current = targetFace;
       setStabilityPct(0);
-      cooldownUntilRef.current = performance.now() + 1450;
+      cooldownUntilRef.current = performance.now() + 1150;
       setCooldownActive(true);
-      setTimeout(() => setCooldownActive(false), 1450);
+      setTimeout(() => setCooldownActive(false), 1150);
 
       if (lockedFace === targetFace) {
         setLockedFace(null);
@@ -318,8 +329,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     let cancelled = false;
     let timerId = 0;
 
-    const REQUIRED_YOLO_STABLE = 5; // ~0.55–0.75s steady lock in YOLO mode
-    const REQUIRED_GRID_STABLE = 7; // ~0.75s steady lock in Manual Grid mode
+    const REQUIRED_YOLO_STABLE = 4; // ~0.40–0.55s snappy lock in AI mode
+    const REQUIRED_GRID_STABLE = 6; // ~0.60s steady lock in Manual Grid mode
 
     const tick = async () => {
       if (cancelled) return;
@@ -384,24 +395,49 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
           if (yoloRes.grid && yoloRes.grid.length === 9) {
             rgbs = yoloRes.grid.map((c) => c.rgb);
 
-            // Infer active face from center sticker: trust strong YOLO center color, else CIELAB!
+            // Infer active face from center sticker with GAN/MoYu/QiYi logo immunity!
+            // Outer-ring RGB already avoids the central brand logo; if outer ring is White -> always 'W' (face D)!
             const centerCell = yoloRes.grid[4];
             if (!lockedFace) {
-              if (centerCell.yoloColor && centerCell.yoloConf >= 0.45) {
+              const outerRingInferred = inferFaceFromCenterRGB(centerCell.rgb, knownProtos);
+              if (centerCell.whiteLogoOverride || outerRingInferred.color === 'W') {
+                activeFace = 'D'; // White center (CFOP bottom)
+              } else if (centerCell.yoloColor && centerCell.yoloConf >= 0.55) {
                 activeFace = faceFromColor(centerCell.yoloColor);
               } else {
-                activeFace = inferFaceFromCenterRGB(centerCell.rgb, knownProtos).face;
+                activeFace = outerRingInferred.face;
               }
             } else {
               activeFace = lockedFace;
             }
             setDetectedFace(activeFace);
 
-            // Fuse YOLO neural color (when confident) + CIELAB fallback per cell for crisp live preview
-            liveCols = yoloRes.grid.map((cell, idx) => {
+            // Fuse AI neural color (when confident) + room-calibrated CIELAB fallback per cell
+            const rawCols: ColorCode[] = yoloRes.grid.map((cell, idx) => {
               if (idx === 4) return CFOP_DEFAULT_CENTERS[activeFace];
               if (cell.yoloColor && cell.yoloConf >= 0.45) return cell.yoloColor;
               return classifyLiveRGB(cell.rgb, knownProtos);
+            });
+
+            // 3-frame temporal majority vote suppresses 1-frame specular flicker so lock stays super responsive!
+            const history = recentColorFramesRef.current;
+            history.push(rawCols);
+            if (history.length > 3) history.shift();
+            liveCols = rawCols.map((fallback, idx) => {
+              if (idx === 4) return CFOP_DEFAULT_CENTERS[activeFace];
+              const counts: Partial<Record<ColorCode, number>> = {};
+              let best = fallback;
+              let bestN = 0;
+              for (const frame of history) {
+                const c = frame[idx];
+                const n = (counts[c] ?? 0) + 1;
+                counts[c] = n;
+                if (n > bestN) {
+                  bestN = n;
+                  best = c;
+                }
+              }
+              return best;
             });
 
             yoloHint = {
@@ -415,35 +451,37 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
             alreadyDone = Boolean(capturedFaces[activeFace]) && lockedFace !== activeFace;
 
-            // Hands-Free Auto-Capture when YOLO locks onto a steady Rubik face!
+            // Hands-Free Auto-Capture (immediately releases cooldown if user already rotated to a NEW face!)
             const now = performance.now();
+            const switchedToNewFace =
+              lastCapturedFaceRef.current !== null && activeFace !== lastCapturedFaceRef.current;
+            if (switchedToNewFace && now < cooldownUntilRef.current) {
+              cooldownUntilRef.current = now;
+              setCooldownActive(false);
+            }
             const inCooldown = now < cooldownUntilRef.current;
 
             if (!autoCapture || inCooldown || alreadyDone || !yoloRes.locked) {
-              stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+              stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
               setStabilityPct(
                 Math.round((stableFramesRef.current / REQUIRED_YOLO_STABLE) * 100)
               );
               prevRgbRef.current = rgbs;
               prevColorsRef.current = liveCols;
             } else {
-              const sameColors =
-                prevColorsRef.current.length === 9 &&
-                prevColorsRef.current.every((c, i) => c === liveCols[i]);
+              const sameCount =
+                prevColorsRef.current.length === 9
+                  ? prevColorsRef.current.filter((c, i) => c === liveCols[i]).length
+                  : 0;
               const labDelta = maxFrameLabDelta(prevRgbRef.current, rgbs);
 
-              if (sameColors && labDelta < 16) {
-                stableFramesRef.current = Math.min(
-                  REQUIRED_YOLO_STABLE,
-                  stableFramesRef.current + 1
-                );
-              } else if (labDelta < 11) {
+              if ((sameCount >= 8 && labDelta < 20) || labDelta < 13) {
                 stableFramesRef.current = Math.min(
                   REQUIRED_YOLO_STABLE,
                   stableFramesRef.current + 1
                 );
               } else {
-                stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
+                stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
               }
 
               prevRgbRef.current = rgbs;
@@ -458,6 +496,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
             }
           } else {
             stableFramesRef.current = 0;
+            recentColorFramesRef.current = [];
             setStabilityPct(0);
           }
 
