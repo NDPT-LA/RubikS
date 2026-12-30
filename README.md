@@ -28,8 +28,8 @@ Quét Rubik thật bằng Webcam (tự cân bằng màu ánh sáng phòng CIELAB
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/images/preview-scanner.png" alt="Quét Rubik bằng Camera 6 mặt CIELAB & xem trước 3D/2D" width="100%">
-      <p align="center"><sub><b>Quét Camera 6 mặt (CIELAB Auto Balance)</b> — Hướng dẫn giữ tâm từng mặt, xem trước 3D Three.js, sơ đồ 2D chạm để sửa màu &amp; kiểm tra đủ 3 định luật parity.</sub></p>
+      <img src="docs/images/preview-scanner-hud.png" alt="Quét Rubik bằng Camera 6 mặt CIELAB kèm la bàn 4 hướng trực tiếp trên khung cam" width="100%">
+      <p align="center"><sub><b>Quét Camera 6 mặt (La bàn 4 hướng + CIELAB)</b> — Hiện trực tiếp hướng Trên/Dưới/Trái/Phải &amp; mũi tên xoay quanh khung cam 3×3, xem trước 3D Three.js &amp; kiểm tra 3 định luật parity.</sub></p>
     </td>
     <td width="50%">
       <img src="docs/images/preview-solver.png" alt="Giải CFOP Tricks & ZBLS → ZBLL song song 5 chế độ" width="100%">

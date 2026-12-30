@@ -33,8 +33,12 @@ interface ScanStepDef {
   face: FaceName;
   centerColor: ColorCode;
   topColor: ColorCode;
+  bottomColor: ColorCode;
+  camLeftColor: ColorCode;  // Color on camera's left (col 0 of true face)
+  camRightColor: ColorCode; // Color on camera's right (col 2 of true face)
   title: string;
   instruction: string;
+  turnCue: string;
 }
 
 const SCAN_SEQUENCE: ScanStepDef[] = [
@@ -42,43 +46,67 @@ const SCAN_SEQUENCE: ScanStepDef[] = [
     face: 'F',
     centerColor: CFOP_DEFAULT_CENTERS.F, // G
     topColor: CFOP_DEFAULT_CENTERS.U,    // Y
+    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
+    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
+    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
     title: '1. Mặt Trước (F · Xanh lá)',
     instruction: 'Đưa tâm XANH LÁ hướng thẳng vào camera · giữ tâm VÀNG ở phía TRÊN',
+    turnCue: 'Bắt đầu: đưa mặt tâm XANH LÁ thẳng vào khung lưới 3×3',
   },
   {
     face: 'R',
     centerColor: CFOP_DEFAULT_CENTERS.R, // O
     topColor: CFOP_DEFAULT_CENTERS.U,    // Y
+    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
+    camLeftColor: CFOP_DEFAULT_CENTERS.F,  // G
+    camRightColor: CFOP_DEFAULT_CENTERS.B, // B
     title: '2. Mặt Phải (R · Cam)',
-    instruction: 'Xoay Rubik sang TRÁI 90° (tâm CAM hướng vào cam) · vẫn giữ tâm VÀNG ở TRÊN',
+    instruction: 'Từ mặt Xanh lá xoay ngang đưa mặt CAM hướng vào camera · giữ VÀNG ở TRÊN',
+    turnCue: '↺ Từ F (Xanh lá): xoay ngang 90° đưa mặt tâm CAM vào cam (Vàng vẫn ở trên)',
   },
   {
     face: 'B',
     centerColor: CFOP_DEFAULT_CENTERS.B, // B
     topColor: CFOP_DEFAULT_CENTERS.U,    // Y
+    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
+    camLeftColor: CFOP_DEFAULT_CENTERS.R,  // O
+    camRightColor: CFOP_DEFAULT_CENTERS.L, // R
     title: '3. Mặt Sau (B · Xanh dương)',
-    instruction: 'Tiếp tục xoay sang TRÁI 90° (tâm XANH DƯƠNG vào cam) · tâm VÀNG ở TRÊN',
+    instruction: 'Tiếp tục xoay ngang cùng chiều 90° (tâm XANH DƯƠNG vào cam) · giữ VÀNG ở TRÊN',
+    turnCue: '↺ Từ R (Cam): xoay ngang tiếp 90° đưa mặt tâm XANH DƯƠNG vào cam',
   },
   {
     face: 'L',
     centerColor: CFOP_DEFAULT_CENTERS.L, // R
     topColor: CFOP_DEFAULT_CENTERS.U,    // Y
+    bottomColor: CFOP_DEFAULT_CENTERS.D, // W
+    camLeftColor: CFOP_DEFAULT_CENTERS.B,  // B
+    camRightColor: CFOP_DEFAULT_CENTERS.F, // G
     title: '4. Mặt Trái (L · Đỏ)',
-    instruction: 'Tiếp tục xoay sang TRÁI 90° (tâm ĐỎ vào cam) · tâm VÀNG ở TRÊN',
+    instruction: 'Tiếp tục xoay ngang cùng chiều 90° (tâm ĐỎ vào cam) · giữ VÀNG ở TRÊN',
+    turnCue: '↺ Từ B (Xanh dương): xoay ngang tiếp 90° đưa mặt tâm ĐỎ vào cam',
   },
   {
     face: 'U',
     centerColor: CFOP_DEFAULT_CENTERS.U, // Y
     topColor: CFOP_DEFAULT_CENTERS.B,    // B
+    bottomColor: CFOP_DEFAULT_CENTERS.F, // G
+    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
+    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
     title: '5. Mặt Đỉnh (U · Vàng)',
-    instruction: 'Quay lại mặt Xanh lá rồi cúi mặt VÀNG vào cam · tâm XANH DƯƠNG ở TRÊN, Xanh lá ở dưới',
+    instruction: 'Quay lại mặt Xanh lá rồi cúi mặt VÀNG vào cam · XANH DƯƠNG ở TRÊN, Xanh lá ở DƯỚI',
+    turnCue: '⬇ Từ F (Xanh lá): cúi mặt VÀNG xuống vào cam (Xanh dương ở trên · Xanh lá ở dưới)',
   },
   {
     face: 'D',
     centerColor: CFOP_DEFAULT_CENTERS.D, // W
     topColor: CFOP_DEFAULT_CENTERS.F,    // G
+    bottomColor: CFOP_DEFAULT_CENTERS.B, // B
+    camLeftColor: CFOP_DEFAULT_CENTERS.L,  // R
+    camRightColor: CFOP_DEFAULT_CENTERS.R, // O
     title: '6. Mặt Đáy (D · Trắng)',
-    instruction: 'Từ mặt Xanh lá ngửa mặt TRẮNG vào cam · tâm XANH LÁ ở TRÊN, Xanh dương ở dưới',
+    instruction: 'Từ mặt Xanh lá ngửa mặt TRẮNG vào cam · XANH LÁ ở TRÊN, Xanh dương ở DƯỚI',
+    turnCue: '⬆ Từ F (Xanh lá): ngửa mặt TRẮNG lên vào cam (Xanh lá ở trên · Xanh dương ở dưới)',
   },
 ];
 
@@ -183,8 +211,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
       const roiX = Math.floor((vw - roiSize) / 2);
       const roiY = Math.floor((vh - roiSize) / 2);
 
-      // If user uses mirrored view, match what they see inside the 3x3 guide box!
-      const samples = sample3x3FromCanvas(ctx, roiX, roiY, roiSize, mirrorView);
+      // Always sample TRUE un-mirrored camera coordinates so physical face chirality stays 100% valid WCA!
+      // (When mirrorView is ON, we visually mirror only the preview dots & Left/Right HUD labels.)
+      const samples = sample3x3FromCanvas(ctx, roiX, roiY, roiSize, false);
       setLiveRgb(samples);
       const classified = samples.map((rgb, i) =>
         i === 4 ? currentStep.centerColor : classifyLiveRGB(rgb, knownProtos)
@@ -193,7 +222,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
     }, 100);
 
     return () => window.clearInterval(interval);
-  }, [camActive, tab, mirrorView, currentStep, knownProtos]);
+  }, [camActive, tab, currentStep, knownProtos]);
 
   const captureCurrentFace = useCallback(() => {
     if (!camActive || liveRgb.length !== 9) return;
@@ -280,6 +309,21 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
   const cubeState = useMemo(() => new CubeState(stickers), [stickers]);
   const validation = useMemo(() => validateCubeState(cubeState), [cubeState]);
   const scannedCount = Object.keys(capturedFaces).length;
+
+  const visualLeftColor = mirrorView ? currentStep.camRightColor : currentStep.camLeftColor;
+  const visualRightColor = mirrorView ? currentStep.camLeftColor : currentStep.camRightColor;
+
+  const renderDirBadge = (arrow: string, dirLabel: string, col: ColorCode) => (
+    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[11px] font-bold text-slate-100 whitespace-nowrap">
+      <span className="text-cyan-400">{arrow}</span>
+      <span className="text-slate-400 font-semibold">{dirLabel}:</span>
+      <span
+        className="w-3.5 h-3.5 rounded-sm border border-white/40 shrink-0"
+        style={{ backgroundColor: COLORS[col].hex }}
+      />
+      <span>{COLORS[col].nameVi}</span>
+    </div>
+  );
 
   const handleSolveNow = () => {
     if (!validation.valid) return;
@@ -418,7 +462,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
                 </div>
               </div>
 
-              {/* Live Video Viewport with 3x3 Guide Overlay */}
+              {/* Live Video Viewport with 3x3 Guide Overlay + 4-Direction Position Compass HUD */}
               <div className="relative aspect-[4/3] w-full bg-[#070a10] rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
                 <video
                   ref={videoRef}
@@ -432,60 +476,153 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onCubeReady }) => 
 
                 {camActive ? (
                   <>
-                    {/* Centered 3x3 Alignment Grid */}
+                    {/* Centered 3x3 Alignment Grid with 4-Side Orientation Compass */}
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <div className="w-[56%] aspect-square grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-xl border-2 border-cyan-400/90 shadow-[0_0_0_9999px_rgba(7,10,16,0.45)]">
-                        {livePreview.map((col, i) => (
-                          <div
-                            key={i}
-                            className="relative rounded-lg border border-white/40 flex items-center justify-center"
-                          >
+                      <div className="relative w-[54%] aspect-square">
+                        {/* TOP Direction Badge */}
+                        <div className="absolute -top-9 left-1/2 -translate-x-1/2">
+                          {renderDirBadge('▲', 'TRÊN', currentStep.topColor)}
+                        </div>
+
+                        {/* BOTTOM Direction Badge */}
+                        <div className="absolute -bottom-9 left-1/2 -translate-x-1/2">
+                          {renderDirBadge('▼', 'DƯỚI', currentStep.bottomColor)}
+                        </div>
+
+                        {/* LEFT Direction Badge */}
+                        <div className="absolute top-1/2 -left-3 -translate-x-full -translate-y-1/2 hidden sm:block">
+                          <div className="flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[10px] font-bold text-slate-100">
+                            <span className="text-cyan-400">◀ TRÁI</span>
                             <span
-                              className="w-5 h-5 rounded-full border-2 border-slate-950 shadow-md"
-                              style={{ backgroundColor: COLORS[col].hex }}
+                              className="w-4 h-4 rounded-sm border border-white/40"
+                              style={{ backgroundColor: COLORS[visualLeftColor].hex }}
                             />
-                            {i === 4 && (
-                              <span className="absolute bottom-0.5 text-[9px] font-bold px-1 rounded bg-black/70 text-white">
-                                {currentStep.face}
-                              </span>
-                            )}
+                            <span>{COLORS[visualLeftColor].nameVi}</span>
                           </div>
-                        ))}
+                        </div>
+
+                        {/* RIGHT Direction Badge */}
+                        <div className="absolute top-1/2 -right-3 translate-x-full -translate-y-1/2 hidden sm:block">
+                          <div className="flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 shadow-lg text-[10px] font-bold text-slate-100">
+                            <span className="text-cyan-400">PHẢI ▶</span>
+                            <span
+                              className="w-4 h-4 rounded-sm border border-white/40"
+                              style={{ backgroundColor: COLORS[visualRightColor].hex }}
+                            />
+                            <span>{COLORS[visualRightColor].nameVi}</span>
+                          </div>
+                        </div>
+
+                        {/* 3x3 Live Sampling Grid */}
+                        <div className="w-full h-full grid grid-cols-3 grid-rows-3 gap-1.5 p-1.5 rounded-xl border-2 border-cyan-400/95 shadow-[0_0_0_9999px_rgba(7,10,16,0.48)]">
+                          {Array.from({ length: 9 }, (_, visualIdx) => {
+                            const r = Math.floor(visualIdx / 3);
+                            const c = visualIdx % 3;
+                            const sampleIdx = r * 3 + (mirrorView ? 2 - c : c);
+                            const col = livePreview[sampleIdx] ?? currentStep.centerColor;
+                            const isCenter = visualIdx === 4;
+                            return (
+                              <div
+                                key={visualIdx}
+                                className={`relative rounded-lg border flex flex-col items-center justify-center ${
+                                  isCenter ? 'border-cyan-300 bg-cyan-500/10' : 'border-white/45'
+                                }`}
+                              >
+                                <span
+                                  className={`${
+                                    isCenter ? 'w-6 h-6 ring-2 ring-cyan-300/80' : 'w-5 h-5'
+                                  } rounded-full border-2 border-slate-950 shadow-md`}
+                                  style={{ backgroundColor: COLORS[col].hex }}
+                                />
+                                {isCenter && (
+                                  <span className="mt-0.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-black/80 text-cyan-200 whitespace-nowrap">
+                                    Tâm {currentStep.face} · {COLORS[currentStep.centerColor].nameVi}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
-                    {/* Top overlay pill */}
-                    <div className="absolute top-3 left-3 flex items-center gap-2 bg-black/65 backdrop-blur px-2.5 py-1 rounded-full text-xs text-cyan-200 border border-cyan-500/30">
+                    {/* Top-left progress pill */}
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-2 bg-black/75 backdrop-blur px-2.5 py-1 rounded-full text-[11px] font-semibold text-cyan-200 border border-cyan-500/35">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      Đã quét {scannedCount}/6 mặt · Nhấn Space để chụp
+                      {scannedCount}/6 mặt · Space để chụp
+                    </div>
+
+                    {/* Top-right mirror indicator */}
+                    <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-300 border border-slate-700/70">
+                      {mirrorView ? 'Góc nhìn gương (trái/phải theo tay bạn)' : 'Góc nhìn thẳng camera'}
+                    </div>
+
+                    {/* Bottom turn-direction instruction bar right inside camera viewport */}
+                    <div className="pointer-events-none absolute bottom-2 inset-x-3 flex justify-center">
+                      <div className="px-3 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-cyan-500/35 text-[11px] font-semibold text-cyan-100 text-center shadow-lg">
+                        {currentStep.turnCue}
+                      </div>
                     </div>
                   </>
                 ) : (
-                  <div className="text-center px-6 py-8 space-y-3">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                      <Camera className="w-7 h-7" />
+                  <div className="relative z-10 w-full h-full flex flex-col items-center justify-between p-4 sm:p-5 text-center">
+                    {/* Top visual compass indicator */}
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {renderDirBadge('▲', 'TRÊN', currentStep.topColor)}
+                      {renderDirBadge('◀', 'TRÁI', visualLeftColor)}
+                      {renderDirBadge('▶', 'PHẢI', visualRightColor)}
+                      {renderDirBadge('▼', 'DƯỚI', currentStep.bottomColor)}
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-200">
-                        Bật Webcam để quét trực tiếp Rubik của bạn
-                      </p>
-                      <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                        Hệ thống tự động cân bằng ánh sáng theo 6 tâm màu bằng thuật toán CIELAB — giảm tối đa nhầm lẫn Trắng/Vàng và Đỏ/Cam.
-                      </p>
-                    </div>
-                    {camError && (
-                      <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 max-w-md mx-auto">
-                        {camError}
+
+                    {/* Center CTA + Expected Center Visual */}
+                    <div className="space-y-3 my-auto py-2">
+                      <div className="flex items-center justify-center gap-3">
+                        <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                          <Camera className="w-7 h-7" />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 p-1.5 rounded-xl bg-slate-950 border border-cyan-400/50">
+                          {Array.from({ length: 9 }, (_, i) => (
+                            <span
+                              key={i}
+                              className="w-3.5 h-3.5 rounded-[3px] border border-slate-700/80 flex items-center justify-center text-[8px] font-black"
+                              style={{
+                                backgroundColor:
+                                  i === 4 ? COLORS[currentStep.centerColor].hex : '#131926',
+                                color: i === 4 ? '#0f172a' : 'transparent',
+                              }}
+                            >
+                              {i === 4 ? currentStep.face : ''}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={startCamera}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
-                    >
-                      <Camera className="w-4 h-4" />
-                      Bật Camera ngay
-                    </button>
+                      <div>
+                        <p className="text-sm font-bold text-slate-100">
+                          Bật Webcam để quét trực tiếp Rubik của bạn
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                          Khi bật cam, la bàn 4 hướng (Trên / Dưới / Trái / Phải) và tâm mục tiêu sẽ hiện trực tiếp quanh khung 3×3 để bạn căn đặt Rubik cực dễ.
+                        </p>
+                      </div>
+                      {camError && (
+                        <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-2.5 max-w-md mx-auto">
+                          {camError}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={startCamera}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
+                      >
+                        <Camera className="w-4 h-4" />
+                        Bật Camera ngay
+                      </button>
+                    </div>
+
+                    {/* Bottom turn guide preview */}
+                    <div className="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-cyan-200/90">
+                      {currentStep.turnCue}
+                    </div>
                   </div>
                 )}
               </div>
